@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>字龍蛋</title>
+<meta name="claude:search" content="A Traditional Chinese character game for children in early primary school. Players hatch dragon eggs and evolve ten dragons by finding matching characters, finding characters that share a component, and spotting the odd one out. Animated 3D dragons in a sunset mountain nest above a board of cream character tiles. Also called: hatching dragons, 找字遊戲, creature collecting literacy game.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@500;800&display=swap">
+<style>
+:root{color-scheme:light;--night:#4a1f33;--deep:#35142a;--cream:#fff6e2;--ink:#2b1220;--jade:#0c8f78;--gold:#ffc93c;
+  --kai:"LXGW WenKai TC","BiauKai","DFKai-SB","Kaiti TC",serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--night);color:var(--cream);font:500 17px/1.5 "Chiron GoRound TC","PingFang HK","Noto Sans TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+button,select{font:inherit;color:inherit}
+button{border:0;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:4px solid var(--gold);outline-offset:3px}
+h1,h2,p{margin:0}
+h1{font-size:34px;font-weight:800;line-height:1.05}
+h2{font-size:24px;font-weight:800;line-height:1.25}
+main{min-height:100%;display:grid;grid-template-rows:minmax(240px,36vh) auto}
+
+#scene{position:relative;overflow:hidden;color:var(--ink);background:#ffb37a}
+#sky{position:absolute;inset:0;width:100%;height:100%}
+#scene header{position:absolute;z-index:2;top:16px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+#who{text-align:right;font-weight:800;line-height:1.3}
+#who span{display:block;font-weight:500;font-size:15px}
+#pet{position:absolute;left:50%;bottom:3%;height:82%;aspect-ratio:1;transform:translateX(-50%)}
+#pet svg{width:100%;height:100%;display:block;overflow:visible;transform-origin:50% 92%}
+#pet.idle svg{animation:breathe 3s ease-in-out infinite}
+#pet.yes svg{animation:hop .55s ease-out}
+#pet.no svg{animation:sway .4s ease-in-out}
+#pet.grow svg{animation:grow .9s cubic-bezier(.2,1.6,.4,1)}
+#gl{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:grab}
+.solid #pet{display:none}
+#rays{position:absolute;left:50%;bottom:42%;width:10px;height:10px;opacity:0;pointer-events:none}
+#rays.on{animation:rays 1.3s ease-out}
+#rays i{position:absolute;width:12px;height:46vh;background:#fff6c9;left:-6px;bottom:0;transform-origin:50% 100%;border-radius:8px}
+@keyframes breathe{50%{transform:scale(1.02,.98)}}
+@keyframes hop{35%{transform:translateY(-11%) rotate(-4deg)}70%{transform:scale(1.06,.94)}}
+@keyframes sway{25%{transform:rotate(-4deg)}75%{transform:rotate(4deg)}}
+@keyframes grow{0%{transform:scale(.3)}}
+@keyframes rays{0%{opacity:0;transform:scale(.1)}30%{opacity:1}100%{opacity:0;transform:scale(1.6) rotate(25deg)}}
+
+#panel{padding:20px 16px 28px;display:flex;flex-direction:column;gap:16px;width:100%;max-width:640px;margin:0 auto}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.nest{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.nest button{background:var(--deep);border-radius:18px;padding:6px 2px 8px;font-size:14px;line-height:1.2;min-height:88px}
+.nest img{width:100%;aspect-ratio:1;display:block}
+.nest svg{width:100%;height:auto;aspect-ratio:1;display:block}
+.nest [aria-pressed=true]{background:var(--cream);color:var(--ink);font-weight:800}
+.nest [disabled]{cursor:default;color:#d5b5bb}
+.nest [disabled] :is(svg,img){filter:brightness(0);opacity:.4}
+.big{background:var(--gold);color:var(--ink);font-weight:800;font-size:21px;border-radius:20px;padding:14px 24px;min-height:60px;box-shadow:0 5px 0 #c98a12;width:100%}
+.big:active{transform:translateY(4px);box-shadow:0 1px 0 #c98a12}
+.soft{background:var(--deep);border-radius:14px;padding:8px 16px;min-height:44px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{font:700 27px/1 var(--kai);width:52px;height:52px;border-radius:14px;background:var(--deep);color:#e9cdd0}
+.chips .ate{background:var(--jade);color:#fff}
+.ask{display:flex;align-items:center;gap:14px;min-height:84px}
+.ask b{flex:none;font:700 58px/84px var(--kai);width:84px;text-align:center;background:var(--gold);color:var(--ink);border-radius:20px;padding:0}
+.ask p{font-size:16px;color:#f3d9d6}
+.board{display:grid;gap:10px;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
+.board button{aspect-ratio:1/.86;border-radius:18px;background:var(--cream);color:var(--ink);font:700 clamp(34px,calc(26vw / var(--n) * 1.6),58px)/1 var(--kai);box-shadow:0 5px 0 #d9b98f;padding:0}
+.board .ok{background:var(--jade);color:#fff;box-shadow:none;transform:translateY(4px)}
+.board .bad{animation:sway .35s;background:#ffd2c2}
+.board .hint{outline:5px solid var(--gold);outline-offset:-5px}
+.bar{flex:1;display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.bar i{height:16px;border-radius:8px;background:var(--deep)}
+.bar .on{background:var(--gold)}
+details{border-top:2px solid #6d3a4d;padding-top:10px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+details .row{margin-top:8px}
+select{background:var(--deep);border:0;border-radius:14px;min-height:44px;padding:0 14px;font-size:16px}
+@media(max-width:420px){h2{font-size:21px}}
+@media(min-width:680px){
+  main{height:100%;grid-template:minmax(0,1fr)/minmax(0,1fr) minmax(0,1.08fr)}
+  #scene{min-height:100vh}
+  #pet{height:auto;width:min(94%,72vh);bottom:9%}
+  #panel{overflow-y:auto;height:100vh;padding:24px 22px;justify-content:safe center}
+  .board button{font-size:clamp(34px,calc(17vw / var(--n) * 1.5),64px)}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <section id="scene" aria-label="龍巢">
+    <svg id="sky" viewBox="0 0 600 700" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffdc9a"/><stop offset="1" stop-color="#ff9a6b"/></linearGradient></defs>
+      <path fill="url(#sk)" d="M0 0h600v700H0z"/>
+      <circle cx="300" cy="400" r="215" fill="#fff0c7"/>
+      <g fill="#fff6e2"><path d="M20 210q10-32 44-24 18-34 54-14 34-8 38 38z"/><path d="M440 150q8-26 38-20 18-28 48-8 30-4 30 28z"/></g>
+      <path fill="#f58f68" d="M0 470q70-110 130-60 50-120 110-20 60 70 120 10 60-130 130-30 50-60 110 20v310H0z"/>
+      <path fill="#d9614f" d="M0 560q60-120 130-40 70 60 150 20 90-20 150 10 60-110 170-30v180H0z"/>
+      <path fill="#ea7a5c" d="M0 560q60-120 130-40-60-30-90 40-20 40-40 60zM430 550q60-110 170-30-90-30-130 30z"/>
+      <path fill="#8a3345" d="M0 628q150-46 300-40t300 34v78H0z"/>
+      <path fill="#a8434f" d="M0 628q150-46 300-40t300 34v10q-150-32-300-32T0 644z"/>
+      <g fill="#6b2539"><path d="M26 700q-8-60 20-96 24 40 14 96zM60 700q6-40 34-62 8 36-8 62zM548 700q-10-50 14-84 26 34 18 84zM510 700q-14-30-6-54 24 18 26 54z"/></g>
+    </svg>
+    <header><h1>字龍蛋</h1><p id="who"></p></header>
+    <div id="rays"></div>
+    <div id="pet" class="idle"></div>
+  </section>
+  <section id="panel"></section>
+</main>
+<script>
+{
+/* ---------- Game data: edit here to add families, words or lookalike pairs ----------
+   core  = the characters from the teaching list
+   more  = extra characters with the same component, used from round 3 of the component game
+   pairs = lookalikes for the odd-one-out game */
+const F=[
+ {c:'包',n:'包子龍',k:['#eca35a','#c9742f','#fff0d6'],t:'bun',core:'跑泡飽抱',more:'炮袍胞雹',pairs:['抱泡','跑飽','泡炮','袍抱','胞飽']},
+ {c:'青',n:'青葉龍',k:['#37b68b','#1c8566','#dcf7d9'],t:'leaf',core:'晴情清請睛',more:'蜻靜精猜',pairs:['晴睛','情清','請情','清晴','睛精']},
+ {c:'巴',n:'尾巴龍',k:['#f2703d','#c04a1f','#ffe0c4'],t:'fin',core:'把爸吧肥',more:'爬疤芭琶',pairs:['把吧','爸芭','把爬','琶芭','肥把']},
+ {c:'也',n:'池水龍',k:['#3f9fe0','#2272b0','#dcf1ff'],t:'drop',core:'他她地池',more:'牠馳弛',pairs:['他她','地池','他牠','馳弛','她池']},
+ {c:'工',n:'工程龍',k:['#f0b526','#c08509','#fff4c9'],t:'hat',core:'紅江空功',more:'左扛攻貢',pairs:['功攻','江扛','江紅','功江','空貢']},
+ {c:'方',n:'方塊龍',k:['#e5587d','#b2355a','#ffe0e6'],t:'cube',core:'房放訪防',more:'旁紡芳旗仿',pairs:['防訪','放防','房旁','紡訪','仿防']},
+ {c:'交',n:'交叉龍',k:['#8b70d6','#6147ab','#ebe3ff'],t:'cross',core:'校較咬郊',more:'餃絞狡',pairs:['校較','郊校','咬較','餃較','絞校']},
+ {c:'主',n:'主角龍',k:['#db3f3a','#a5211f','#ffdccb'],t:'crown',core:'住注柱往',more:'駐蛀註拄',pairs:['住往','注住','柱注','拄柱','註注']},
+ {c:'皮',n:'頑皮龍',k:['#9c6a45','#704526','#f6dfc0'],t:'spike',core:'坡波破被',more:'披疲玻菠',pairs:['坡波','破玻','坡破','被披','波玻']},
+ {c:'古',n:'古石龍',k:['#83988f','#5b7068','#e6eee2'],t:'stone',core:'故苦湖姑',more:'固枯做胡居',pairs:['故姑','枯姑','湖胡','故做','苦固']}
+];
+const W=Object.fromEntries(('跑跑步 泡泡泡 飽吃飽 抱擁抱 炮大炮 袍長袍 胞細胞 雹冰雹 晴晴天 情心情 清清水 請請坐 睛眼睛 蜻蜻蜓 靜安靜 精精神 猜猜謎 '+
+ '把把手 爸爸爸 吧來吧 肥肥胖 爬爬山 疤傷疤 芭芭蕾 琶琵琶 他他們 她她們 地土地 池水池 牠牠們 馳奔馳 弛鬆弛 紅紅色 江長江 空天空 功成功 左左邊 扛扛起 攻攻擊 貢貢獻 '+
+ '房房間 放開放 訪訪問 防預防 旁旁邊 紡紡織 芳芬芳 旗國旗 仿模仿 校學校 較比較 咬咬住 郊郊外 餃餃子 絞絞肉 狡狡猾 住居住 注注意 柱柱子 往往來 駐駐守 蛀蛀牙 註註冊 拄拄杖 '+
+ '坡山坡 波水波 破打破 被被子 披披風 疲疲倦 玻玻璃 菠菠菜 故故事 苦辛苦 湖湖水 姑姑姑 固堅固 枯枯葉 做做事 胡胡蘿蔔 居鄰居').split(' ').map(s=>[s[0],s.slice(1)]));
+const STAGE=['龍蛋','龍寶寶','小龍','大龍'];
+const MODE=['找相同的字','找相同的部件','找不相同的字'];
+const ROUNDS=5, KEY='zilongdan-v1';
+
+/* ---------- State ---------- */
+const $=s=>document.querySelector(s);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const mix=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+let S={sel:0,all:false,voice:'zh-HK',d:{},ate:{}};
+let R=null,timer=0,wipe=false,ac=null;
+const D=f=>S.d[f.c]??={stage:0,prog:0,shiny:false};
+const cur=()=>F[S.sel];
+const open=()=>S.all?F.length:Math.min(F.length,3+F.filter(f=>D(f).stage>0).length);
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+
+/* ---------- Sound ---------- */
+function tone(...notes){
+  if(S.voice==='off')return;
+  try{
+    ac??=new AudioContext();ac.resume();
+    notes.forEach((hz,i)=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.09;
+      o.type='triangle';o.frequency.value=hz;g.gain.setValueAtTime(.14,t);g.gain.exponentialRampToValueAtTime(.001,t+.22);
+      o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.24)});
+  }catch{}
+}
+function say(text){
+  if(S.voice==='off'||!window.speechSynthesis)return;
+  // Only speak with a voice of the chosen language, so Cantonese learners never hear Mandarin by accident.
+  const norm=v=>v.lang.replace('_','-').toLowerCase(),want=S.voice==='zh-HK'?/^(zh-hk|yue)/:/^(zh-cn|cmn)/;
+  const v=speechSynthesis.getVoices().find(v=>want.test(norm(v)));
+  if(!v)return;
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);u.voice=v;u.lang=v.lang;u.rate=.8;speechSynthesis.speak(u);
+}
+const sayChar=ch=>say(ch+'，'+W[ch]);
+
+/* ---------- Drawing ---------- */
+const TOP={
+ bun:'<path fill="#fff6e6" stroke="#c9742f" stroke-width="4" d="M-30 6q0-32 30-34 30 2 30 34z"/><path d="M0-28q-4 14-16 26M0-28q0 14 0 28M0-28q4 14 16 26" fill="none" stroke="#e2bd8d" stroke-width="3" stroke-linecap="round"/>',
+ leaf:'<path fill="#8ed14f" d="M0 6q-40-4-38-36 34 0 38 36z"/><path fill="#5fae3a" d="M0 6q2-44 34-46 6 36-34 46z"/>',
+ fin:'<path fill="#ffc24a" d="M-26 8q-6-34 12-46 2 14 10 16 2-18 16-24 0 18 6 22 6-8 14-8-4 26-14 40z"/>',
+ drop:'<path fill="#8fd6ff" d="M0-42q22 26 22 36a22 18 0 0 1-44 0q0-10 22-36z"/><path fill="#fff" opacity=".8" d="M-12-8q2-10 8-14 0 12-4 18z"/>',
+ hat:'<path fill="#e8502e" d="M-36 4q0-38 36-38t36 38z"/><path fill="#c43b1c" d="M10-33q26 6 26 37H18q4-22-8-37z"/><path fill="#ffd9b0" d="M-7-36H7V4H-7z"/><rect x="-46" y="0" width="92" height="10" rx="5" fill="#e8502e"/>',
+ cube:'<path fill="#ffd2dc" d="M-40-22h24V8h-24zM16-22h24V8H16z"/><path fill="#f59ab0" d="M-24-22h8V8h-8zM32-22h8V8h-8z"/>',
+ cross:'<path d="M-26 8Q-14-20 22-38M26 8Q14-20-22-38" fill="none" stroke="#ffe08a" stroke-width="11" stroke-linecap="round"/>',
+ crown:'<path fill="#ffcf3d" d="M-32 6l-6-36 20 14L0-42l18 26 20-14-6 36z"/><path fill="#e5a416" d="M-33 0h66l-1 8h-64z"/><circle cy="-10" r="6" fill="#fff3c0"/>',
+ spike:'<path fill="#f7c873" d="M-34 10l-8-28 22 16-4-34 24 26L24-44l-4 34 22-16-8 36z"/>',
+ stone:'<circle cy="-14" r="24" fill="#d8c9a3"/><path d="M0-14q8-6 8 4t-14 6-8-20 24-4 8 28" fill="none" stroke="#9c8557" stroke-width="4" stroke-linecap="round"/>'
+};
+let uid=0;
+function egg([a,b,l],c,p,big){
+  const id='e'+uid++;
+  const crack=['','M84 96l16 14 12-16','M84 96l16 14 12-16 16 18 14-14','M70 90l14 6 16 14 12-16 16 18 14-14 16 12','M56 98l14-8 14 6 16 14 12-16 16 18 14-14 16 12 22-14'][Math.min(p,4)];
+  return `<svg viewBox="0 0 240 240" aria-hidden="true"><defs><clipPath id="${id}"><path d="M120 28c44 0 70 60 70 104 0 46-32 74-70 74s-70-28-70-74c0-44 26-104 70-104z"/></clipPath></defs>
+  ${big?'<ellipse cx="120" cy="212" rx="104" ry="20" fill="#5a1f30"/>':''}
+  <g clip-path="url(#${id})"><path fill="${a}" d="M40 20h160v200H40z"/><path fill="${b}" d="M200 60q-8 120-120 150h130z"/>
+  <g fill="${l}" opacity=".6"><circle cx="82" cy="78" r="13"/><circle cx="156" cy="66" r="9"/><circle cx="62" cy="142" r="10"/><circle cx="176" cy="150" r="13"/></g>
+  <path d="M74 88q12-34 32-44" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" opacity=".75"/></g>
+  <text x="120" y="172" text-anchor="middle" font-size="78" font-weight="700" fill="#2b1220" style="font-family:var(--kai)">${c}</text>
+  <path d="${crack}" fill="none" stroke="#2b1220" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+  ${big?'<path fill="#c98a4a" d="M14 184q106 38 212 0-4 42-40 46H54q-36-4-40-46z"/><path d="M22 196l60 26M60 200l70 26M120 206l70 18M218 196l-64 28M176 204l-70 24M26 212l50 14M214 212l-46 14" stroke="#8d5526" stroke-width="5" stroke-linecap="round"/><path d="M20 190l52 18M96 204l56 2M222 188l-50 18" stroke="#f0bd78" stroke-width="5" stroke-linecap="round"/>':''}</svg>`;
+}
+function dragon(f,st,shiny){
+  const [a,b,l]=shiny?['#ffcf45','#d8940f','#fff7d6']:f.k,id='d'+uid++;
+  const g=[0,{hy:112,hs:1.08,by:180,bs:.74,w:.5},{hy:94,hs:.94,by:170,bs:.95,w:.85},{hy:76,hs:.82,by:160,bs:1.18,w:1.22}][st];
+  const sq=f.c==='方',r=sq?14:46,W2=f.c==='包'?60:54;
+  const wing=`<path fill="${b}" d="M0 0Q-34-66-84-62q10 14 4 30-18-2-24 14 16 2 18 18-14 4-14 18Q-40 32 0 24z"/><path fill="${l}" opacity=".55" d="M-8 6Q-34-40-68-48q2 16-4 30 4 2-2 14Q-40 20-8 18z"/>`;
+  const wy=g.by-22*g.bs;
+  const tail=f.c==='巴'?1.35:1;
+  return `<svg viewBox="0 0 240 240" aria-hidden="true"><defs><clipPath id="${id}"><rect x="-${W2}" y="-46" width="${W2*2}" height="92" rx="${r}"/></clipPath></defs>
+  <ellipse cx="120" cy="222" rx="${64*g.bs+22}" ry="12" fill="#5a1f30" opacity=".75"/>
+  <g transform="translate(${120+30*g.bs} ${g.by+34*g.bs}) scale(${g.bs*.9*tail})"><path d="M0 0q50 12 48-34" fill="none" stroke="${b}" stroke-width="17" stroke-linecap="round"/><path fill="${l}" stroke="${b}" stroke-width="4" stroke-linejoin="round" d="M48-70l19 34H29z"/></g>
+  <g transform="translate(${120-26*g.bs} ${wy}) scale(${g.w})">${wing}</g><g transform="translate(${120+26*g.bs} ${wy}) scale(${-g.w} ${g.w})">${wing}</g>
+  <g transform="translate(120 ${g.by}) scale(${g.bs})">
+    <rect x="-46" y="-52" width="92" height="98" rx="${sq?16:44}" fill="${a}"/><path fill="${b}" d="M22-46q42 40 10 88 14-6 14-30v-24q-2-26-24-34z"/>
+    <rect x="-31" y="-36" width="62" height="76" rx="${sq?10:30}" fill="${l}"/>
+    <ellipse cx="-30" cy="44" rx="19" ry="12" fill="${a}"/><ellipse cx="30" cy="44" rx="19" ry="12" fill="${b}"/>
+    ${st>1?`<text y="26" text-anchor="middle" font-size="46" font-weight="700" fill="#2b1220" style="font-family:var(--kai)">${f.c}</text>`:''}
+    <path d="M-42-14q-16 14-8 28M42-14q16 14 8 28" stroke="${b}" stroke-width="13" stroke-linecap="round" fill="none"/></g>
+  <g transform="translate(120 ${g.hy}) scale(${g.hs})">
+    ${st>1?`<path fill="${l}" d="M-46-20q-26-14-24-${st*17} 20 4 40 ${st*9}zM46-20q26-14 24-${st*17}-20 4-40 ${st*9}z"/>`:''}
+    <path fill="${b}" d="M-48-4l-26-10 8 28 22 6zM48-4l26-10-8 28-22 6z"/>
+    <g clip-path="url(#${id})"><path fill="${a}" d="M-70-50H70V50H-70z"/><path fill="${b}" opacity=".55" d="M40-50q26 50-20 100h60V-50z"/></g>
+    <ellipse cy="22" rx="33" ry="20" fill="${l}"/><circle cx="-10" cy="14" r="3.5" fill="${b}"/><circle cx="10" cy="14" r="3.5" fill="${b}"/>
+    <path d="M-13 25q13 13 26 0" fill="none" stroke="#2b1220" stroke-width="4" stroke-linecap="round"/>
+    ${st>1?'<path fill="#fff" d="M-9 28l4 8 4-6zM9 28l-4 8-4-6z"/>':''}
+    <g fill="#fff"><ellipse cx="-25" cy="-10" rx="14" ry="16"/><ellipse cx="25" cy="-10" rx="14" ry="16"/></g>
+    <g fill="#2b1220"><circle cx="-22" cy="-8" r="10"/><circle cx="22" cy="-8" r="10"/></g><g fill="#fff"><circle cx="-26" cy="-13" r="4"/><circle cx="18" cy="-13" r="4"/></g>
+    <g fill="#ff8d7c" opacity=".75"><ellipse cx="-41" cy="13" rx="8" ry="5"/><ellipse cx="41" cy="13" rx="8" ry="5"/></g>
+    <g transform="translate(0 -44) scale(.9)">${TOP[f.t]}</g></g>
+  ${st===1?`<g transform="translate(120 230) scale(1.2) translate(-120 -228)"><path fill="${l}" d="M62 188l15 10 14-12 14 13 15-13 15 13 14-13 14 12 15-10q2 40-58 40t-58-40z"/><path fill="${b}" opacity=".45" d="M178 188q2 40-58 40 34-6 43-30z"/></g><text x="120" y="226" text-anchor="middle" font-size="34" font-weight="700" fill="#2b1220" style="font-family:var(--kai)">${f.c}</text>`:''}
+  ${shiny?'<g fill="#fff"><path d="M36 40l5 15 15 5-15 5-5 15-5-15-15-5 15-5zM206 70l4 12 12 4-12 4-4 12-4-12-12-4 12-4zM50 150l3 9 9 3-9 3-3 9-3-9-9-3 9-3z"/></g>':''}</svg>`;
+}
+let solid=false; // true once the 3D dragons are ready; until then, or without WebGL, the drawings are used
+const spec=f=>{const d=D(f);return{c:f.c,k:f.k,t:f.t,stage:d.stage,prog:d.prog,shiny:d.shiny}};
+const art=(f,big)=>{const d=D(f);if(solid&&!big)return`<img src="${Dragon3D.thumb(spec(f))}" alt="">`;return d.stage?dragon(f,d.stage,d.shiny):egg(f.k,f.c,d.prog,big)};
+function pet(cls){
+  const f=cur(),d=D(f),p=$('#pet');
+  if(solid)Dragon3D.show(spec(f),cls);
+  else{p.innerHTML=art(f,true);p.className='idle';if(cls)react(cls)}
+  $('#who').innerHTML=`${f.n}<span>${d.shiny?'閃閃':''}${STAGE[d.stage]}</span>`;
+}
+function react(cls){if(solid)return Dragon3D.react(cls);const p=$('#pet');p.className='';void p.offsetWidth;p.className=cls;setTimeout(()=>{if(p.className===cls)p.className='idle'},950)}
+$('#rays').innerHTML=Array.from({length:12},(_,i)=>`<i style="transform:rotate(${i*30}deg)"></i>`).join('');
+
+/* ---------- Nest ---------- */
+function goal(d){
+  if(d.stage===0)return['孵蛋','玩「找相同的字」，把龍蛋孵出來'];
+  if(d.stage===1)return['餵龍寶寶','玩「找相同的部件」，讓牠長成小龍'];
+  if(d.stage===2)return['訓練小龍','玩「找不相同的字」，讓牠變成大龍'];
+  return d.shiny?['再玩一次','三種遊戲輪流玩']:['挑戰閃閃大龍','連續 5 題一次做對，大龍就會閃閃發光'];
+}
+function nest(){
+  clearTimeout(timer);R=null;wipe=false;
+  const f=cur(),d=D(f),n=open(),[go,why]=goal(d);
+  const grown=F.filter(f=>D(f).stage===3).length;
+  $('#panel').innerHTML=`<div class="row"><h2>選一條龍</h2><p>大龍 ${grown} / ${F.length}</p></div>
+  <div class="nest">${F.map((g,i)=>`<button data-i="${i}" aria-pressed="${i===S.sel}" ${i<n?'':'disabled'}>${art(g)}${i<n?g.n:'未發現'}</button>`).join('')}</div>
+  ${n<F.length?'<p>每孵出一條龍，就會發現一顆新龍蛋。</p>':''}
+  <button class="big" id="go">${go}</button><p>${why}</p>
+  <div><p style="margin-bottom:8px">${f.n}愛吃的字（按一下聽讀音）</p><div class="chips">${[...f.core].map(c=>`<button data-c="${c}" class="${S.ate[c]?'ate':''}" aria-label="${c}，${W[c]}">${c}</button>`).join('')}</div><p id="word" aria-live="polite" style="min-height:1.5em;margin-top:6px"></p></div>
+  <details><summary>家長和老師設定</summary>
+    <div class="row"><label for="voice">讀音</label><select id="voice"><option value="zh-HK">廣東話</option><option value="zh-CN">普通話</option><option value="off">靜音</option></select></div>
+    <div class="row"><span>打開全部龍蛋</span><button class="soft" id="all">${S.all?'已打開':'打開'}</button></div>
+    <div class="row"><span>清除所有進度</span><button class="soft" id="wipe">清除</button></div></details>`;
+  $('#voice').value=S.voice;
+  pet();
+}
+/* ---------- Rounds ---------- */
+function makeRound(){
+  const f=cur(),d=D(f),r=d.prog,m=d.stage<3?d.stage:Math.floor(Math.random()*3);
+  const fam=[...f.core,...f.more],others=mix(F.filter(g=>g!==f).flatMap(g=>[...g.core]));
+  let good,bad,ask,n=3;
+  if(m===0){            // same character: strangers first, then family lookalikes
+    ask=d.stage?pick([...f.core]):f.core[r%f.core.length];
+    good=[ask,ask,ask];
+    bad=r<2?others.slice(0,6):mix(fam.filter(c=>c!==ask)).slice(0,6);
+  }else if(m===1){      // same component
+    ask=f.c;
+    good=r<2?mix([...f.core]).slice(0,3):[...mix([...f.core]).slice(0,2),...mix([...f.more]).slice(0,2)];
+    bad=others.slice(0,9-good.length);
+  }else{                // odd one out: the board grows
+    const p=d.stage<3?f.pairs[r%f.pairs.length]:pick(f.pairs),flip=Math.random()<.5;
+    ask=p[flip?1:0];good=[p[flip?0:1]];
+    const size=[9,9,12,12,16][r]??16;n=size===9?3:4;
+    bad=Array(size-1).fill(ask);
+  }
+  R={m,ask,n,need:good.length,found:0,miss:0,done:false,tiles:mix([...good.map(ch=>({ch,ok:true})),...bad.map(ch=>({ch,ok:false}))])};
+}
+function play(){
+  makeRound();
+  const d=D(cur()),shown=R.m===2?'？':R.ask;
+  const text=[`找出 ${R.need} 個「${R.ask}」`,`找出 ${R.need} 個有「${R.ask}」的字`,'哪一個字不同？'][R.m];
+  $('#panel').innerHTML=`<div class="row" style="flex-wrap:nowrap"><button class="soft" id="back">回龍巢</button><div class="bar" role="img" aria-label="完成 ${d.prog} / ${ROUNDS} 題">${Array.from({length:ROUNDS},(_,i)=>`<i class="${i<d.prog?'on':''}"></i>`).join('')}</div></div>
+  <div class="ask"><b>${shown}</b><div aria-live="polite"><h2 id="q">${text}</h2><p id="tip">${MODE[R.m]}</p></div></div>
+  <div class="board" style="--n:${R.n}">${R.tiles.map((t,i)=>`<button data-t="${i}">${t.ch}</button>`).join('')}</div>`;
+  if(R.m===0)sayChar(R.ask);else if(R.m===1)say(R.ask);
+}
+function tap(b){
+  const t=R.tiles[b.dataset.t];
+  if(R.done||t.hit)return;
+  if(!t.ok){
+    R.miss++;tone(196);react('no');
+    b.classList.remove('bad');void b.offsetWidth;b.classList.add('bad');setTimeout(()=>b.classList.remove('bad'),450);
+    $('#tip').textContent=[`這是「${t.ch}」，再看看「${R.ask}」`,`「${t.ch}」沒有「${R.ask}」`,'這個字和其他一樣，看看偏旁'][R.m];
+    if(R.miss>=3)$(`[data-t="${R.tiles.findIndex(x=>x.ok&&!x.hit)}"]`).classList.add('hint');
+    return;
+  }
+  t.hit=true;R.found++;S.ate[t.ch]=(S.ate[t.ch]||0)+1;
+  b.classList.remove('hint');b.classList.add('ok');b.setAttribute('aria-pressed','true');
+  react('yes');sayChar(t.ch);
+  $('#tip').textContent=R.m===2?`${t.ch}：${W[t.ch]}　${R.ask}：${W[R.ask]}`:`${t.ch}：${W[t.ch]}　（${R.found} / ${R.need}）`;
+  if(R.found<R.need){tone(523,659);save();return}
+  R.done=true;tone(523,659,784);
+  $('#q').textContent=R.miss?'找到了！':'一次就找對！';
+  const d=D(cur());
+  d.prog=d.stage===3&&!d.shiny&&R.miss?0:d.prog+1;
+  const up=d.prog>=ROUNDS,before=open(),old=d.stage;
+  if(up){d.prog=0;if(d.stage<3)d.stage++;else d.shiny=true}
+  save();
+  document.querySelectorAll('.bar i').forEach((el,i)=>el.classList.toggle('on',up||i<d.prog));
+  if(!up&&!d.stage)setTimeout(()=>R&&pet(),600);
+  timer=setTimeout(()=>up?evolve(old,open()>before):play(),R.m===2?2400:1500);
+}
+function evolve(old,found){
+  const f=cur(),d=D(f);R=null;
+  pet('grow');const y=$('#rays');y.className='';void y.offsetWidth;y.className='on';
+  tone(523,659,784,1047,1319);say(f.n);
+  const head=old===0?`${f.n}孵出來了！`:old===3?`${f.n}閃閃發光！`:`${f.n}變成${STAGE[d.stage]}了！`;
+  $('#panel').innerHTML=`<h2 style="font-size:32px" role="status">${head}</h2>${found?'<p>你還在龍巢發現了一顆新龍蛋。</p>':''}
+  <p>${goal(d)[1]}。</p><button class="big" id="go">${goal(d)[0]}</button><button class="soft" id="back">回龍巢</button>`;
+  $('#go').focus({preventScroll:true});
+}
+
+/* ---------- Input ---------- */
+$('#panel').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.t!==undefined)return tap(b);
+  if(b.dataset.i!==undefined){S.sel=+b.dataset.i;save();tone(440);nest();$(`[data-i="${S.sel}"]`).focus({preventScroll:true});react('yes');return}
+  if(b.dataset.c){sayChar(b.dataset.c);$('#word').textContent=`${b.dataset.c}：${W[b.dataset.c]}`;return}
+  if(b.id==='go')play();
+  if(b.id==='back')nest();
+  if(b.id==='all'){S.all=!S.all;if(S.sel>=open())S.sel=0;save();nest();$('details').open=true}
+  if(b.id==='wipe'){
+    if(!wipe){wipe=true;b.textContent='再按一次清除';return}
+    S={...S,sel:0,d:{},ate:{}};save();nest();
+  }
+});
+$('#panel').addEventListener('change',e=>{if(e.target.id==='voice'){S.voice=e.target.value;save();say('你好')}});
+
+function start(live){
+  let kept=null;try{kept=JSON.parse(localStorage.getItem(KEY))}catch{}
+  S={...S,...(live?.S||kept||{})};
+  if(!(S.sel<open()))S.sel=0;
+  nest();
+}
+window.claude?.hot?.snapshot(()=>({S}));
+async function go3d(){
+  try{
+    await Dragon3D.start($('#scene'));
+    solid=true;$('#scene').classList.add('solid');
+    const redraw=()=>$('#go')&&$('.nest')&&!$('details').open?nest():pet();
+    redraw();
+    await document.fonts.load('700 90px "LXGW WenKai TC"',F.map(f=>f.c).join(''));
+    Dragon3D.repaint();redraw();
+  }catch(e){console.warn('3D dragons unavailable, using drawings',e)}
+}
+window.addEventListener('load',()=>window.Dragon3D&&go3d());
+if(window.claude?.hot?.ready)window.claude.hot.ready(start);else start(window.claude?.hot?.data);
+}
+</script>
+<script src="vendor/three.min.js"></script>
+<script src="vendor/GLTFLoader.js"></script>
+<script src="models/dragons.js"></script>
+<script src="dragon3d.js"></script>
+</body>
+</html>

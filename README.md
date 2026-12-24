@@ -1,0 +1,31 @@
+# 字龍蛋
+
+A Traditional Chinese character game for young learners. Children hatch dragon eggs and evolve ten 3D dragons, one for each common component (包, 青, 巴, 也, 工, 方, 交, 主, 皮, 古).
+
+| Stage | Game |
+|---|---|
+| 龍蛋 to 龍寶寶 | 找相同的字: find the matching characters |
+| 龍寶寶 to 小龍 | 找相同的部件: find characters that share a component |
+| 小龍 to 大龍 | 找不相同的字: spot the odd one out |
+| 大龍 to 閃閃大龍 | Five rounds in a row right first time |
+
+## Run it
+
+There is no build step. Open `index.html` in a browser, or serve the folder:
+
+```bash
+python3 -m http.server 8765
+```
+
+Then go to http://localhost:8765.
+
+## Files
+
+- `index.html`: the game, its styles, and the word lists (the `F` and `W` tables at the top of the script)
+- `dragon3d.js`: the 3D scene. Without WebGL the game uses its built-in drawings instead.
+- `models/`: dragon models
+- `vendor/`: three.js r147 and its GLTF loader
+
+Progress is saved in the browser. Characters are read aloud only if the device has a Cantonese or Mandarin voice.
+
+See [CREDITS.md](CREDITS.md) for model, library and font licences.
