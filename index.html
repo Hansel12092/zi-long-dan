@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>字龍蛋</title>
-<meta name="claude:search" content="A Traditional Chinese character game for children in early primary school. Players hatch dragon eggs and evolve ten dragons by finding matching characters, finding characters that share a component, and spotting the odd one out. Animated 3D dragons in a sunset mountain nest above a board of cream character tiles. Also called: hatching dragons, 找字遊戲, creature collecting literacy game.">
+<meta name="claude:search" content="A Traditional Chinese character game for children in early primary school. Players hatch dragon eggs and evolve ten dragons by finding matching characters, finding characters that share a component, and spotting the odd one out. Animated 3D dragons on a realistic mountaintop at sunrise, with hatching effects, beside a board of cream character tiles. Also called: hatching dragons, 找字遊戲, creature collecting literacy game.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@700&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@500;800&display=swap">
 <style>
@@ -21,8 +21,8 @@ h1{font-size:34px;font-weight:800;line-height:1.05}
 h2{font-size:24px;font-weight:800;line-height:1.25}
 main{min-height:100%;display:grid;grid-template-rows:minmax(240px,36vh) auto}
 
-#scene{position:relative;overflow:hidden;color:var(--ink);background:#ffb37a}
-#sky{position:absolute;inset:0;width:100%;height:100%}
+#scene{position:relative;overflow:hidden;color:var(--ink);background:#e9bdbb}
+#sky{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 78%}
 #scene header{position:absolute;z-index:2;top:16px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 #who{text-align:right;font-weight:800;line-height:1.3}
 #who span{display:block;font-weight:500;font-size:15px}
@@ -87,18 +87,7 @@ select{background:var(--deep);border:0;border-radius:14px;min-height:44px;paddin
 <body>
 <main>
   <section id="scene" aria-label="龍巢">
-    <svg id="sky" viewBox="0 0 600 700" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-      <defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffdc9a"/><stop offset="1" stop-color="#ff9a6b"/></linearGradient></defs>
-      <path fill="url(#sk)" d="M0 0h600v700H0z"/>
-      <circle cx="300" cy="400" r="215" fill="#fff0c7"/>
-      <g fill="#fff6e2"><path d="M20 210q10-32 44-24 18-34 54-14 34-8 38 38z"/><path d="M440 150q8-26 38-20 18-28 48-8 30-4 30 28z"/></g>
-      <path fill="#f58f68" d="M0 470q70-110 130-60 50-120 110-20 60 70 120 10 60-130 130-30 50-60 110 20v310H0z"/>
-      <path fill="#d9614f" d="M0 560q60-120 130-40 70 60 150 20 90-20 150 10 60-110 170-30v180H0z"/>
-      <path fill="#ea7a5c" d="M0 560q60-120 130-40-60-30-90 40-20 40-40 60zM430 550q60-110 170-30-90-30-130 30z"/>
-      <path fill="#8a3345" d="M0 628q150-46 300-40t300 34v78H0z"/>
-      <path fill="#a8434f" d="M0 628q150-46 300-40t300 34v10q-150-32-300-32T0 644z"/>
-      <g fill="#6b2539"><path d="M26 700q-8-60 20-96 24 40 14 96zM60 700q6-40 34-62 8 36-8 62zM548 700q-10-50 14-84 26 34 18 84zM510 700q-14-30-6-54 24 18 26 54z"/></g>
-    </svg>
+    <img id="sky" src="images/dawn.jpg" alt="">
     <header><h1>字龍蛋</h1><p id="who"></p></header>
     <div id="rays"></div>
     <div id="pet" class="idle"></div>
@@ -150,6 +139,17 @@ function tone(...notes){
     notes.forEach((hz,i)=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.09;
       o.type='triangle';o.frequency.value=hz;g.gain.setValueAtTime(.14,t);g.gain.exponentialRampToValueAtTime(.001,t+.22);
       o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.24)});
+  }catch{}
+}
+// Shell cracks and the hatching boom: short bursts of filtered noise.
+function crunch(wait,len,hz,loud){
+  if(S.voice==='off')return;
+  try{
+    ac??=new AudioContext();ac.resume();
+    const t=ac.currentTime+wait,b=ac.createBuffer(1,ac.sampleRate*len,ac.sampleRate),d=b.getChannelData(0);
+    for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length)**3;
+    const n=ac.createBufferSource(),q=ac.createBiquadFilter(),g=ac.createGain();
+    n.buffer=b;q.type='bandpass';q.frequency.value=hz;g.gain.value=loud;n.connect(q).connect(g).connect(ac.destination);n.start(t);
   }catch{}
 }
 function say(text){
@@ -227,6 +227,10 @@ function pet(cls){
   const f=cur(),d=D(f),p=$('#pet');
   if(solid)Dragon3D.show(spec(f),cls);
   else{p.innerHTML=art(f,true);p.className='idle';if(cls)react(cls)}
+  label();
+}
+function label(){
+  const f=cur(),d=D(f);
   $('#who').innerHTML=`${f.n}<span>${d.shiny?'閃閃':''}${STAGE[d.stage]}</span>`;
 }
 function react(cls){if(solid)return Dragon3D.react(cls);const p=$('#pet');p.className='';void p.offsetWidth;p.className=cls;setTimeout(()=>{if(p.className===cls)p.className='idle'},950)}
@@ -312,13 +316,18 @@ function tap(b){
   timer=setTimeout(()=>up?evolve(old,open()>before):play(),R.m===2?2400:1500);
 }
 function evolve(old,found){
-  const f=cur(),d=D(f);R=null;
-  pet('grow');const y=$('#rays');y.className='';void y.offsetWidth;y.className='on';
-  tone(523,659,784,1047,1319);say(f.n);
-  const head=old===0?`${f.n}孵出來了！`:old===3?`${f.n}閃閃發光！`:`${f.n}變成${STAGE[d.stage]}了！`;
-  $('#panel').innerHTML=`<h2 style="font-size:32px" role="status">${head}</h2>${found?'<p>你還在龍巢發現了一顆新龍蛋。</p>':''}
-  <p>${goal(d)[1]}。</p><button class="big" id="go">${goal(d)[0]}</button><button class="soft" id="back">回龍巢</button>`;
-  $('#go').focus({preventScroll:true});
+  const f=cur(),d=D(f),to=spec(f);R=null;
+  const reveal=()=>{
+    label();tone(523,659,784,1047,1319);say(f.n);
+    const head=old===0?`${f.n}孵出來了！`:old===3?`${f.n}閃閃發光！`:`${f.n}變成${STAGE[d.stage]}了！`;
+    $('#panel').innerHTML=`<h2 style="font-size:32px" role="status">${head}</h2>${found?'<p>你還在龍巢發現了一顆新龍蛋。</p>':''}
+    <p>${goal(d)[1]}。</p><button class="big" id="go">${goal(d)[0]}</button><button class="soft" id="back">回龍巢</button>`;
+    $('#go').focus({preventScroll:true});
+  };
+  if(!solid){pet('grow');const y=$('#rays');y.className='';void y.offsetWidth;y.className='on';return reveal()}
+  $('#panel').innerHTML=`<h2 style="font-size:32px" role="status">${old?`${f.n}發光了！`:'咦？龍蛋在動！'}</h2>`;
+  if(old===0){crunch(.3,.12,2200,.5);crunch(1,.14,1900,.7);crunch(1.65,.2,1600,.9);crunch(2.1,.6,500,1.2)}else crunch(1.5,.6,500,1);
+  Dragon3D.transform({...to,stage:old,prog:old?0:4,shiny:false},to,[...f.core],reveal);
 }
 
 /* ---------- Input ---------- */
@@ -361,6 +370,7 @@ if(window.claude?.hot?.ready)window.claude.hot.ready(start);else start(window.cl
 <script src="vendor/three.min.js"></script>
 <script src="vendor/GLTFLoader.js"></script>
 <script src="models/dragons.js"></script>
+<script src="models/light.js"></script>
 <script src="dragon3d.js"></script>
 </body>
 </html>
