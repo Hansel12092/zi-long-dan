@@ -61,12 +61,12 @@ if(part>1.5){
     hgt=e*(1.-.35*c);dH.y=(c<.22?1.:-.35)*f*(part>3.5?.006:.012);
     diffuseColor.rgb*=mix(.74,1.04,hgt);
   }else{
-    float size=wing>.5?1.7:.92;vec3 q=vRest*size,w=pow(abs(rn),vec3(6.));w/=w.x+w.y+w.z;
+    float size=wing>.5?2.3:1.3;vec3 q=vRest*size,w=pow(abs(rn),vec3(6.));w/=w.x+w.y+w.z;
     vec3 a=slope(texture2D(scales,vec2(q.z,-q.y))),b=slope(texture2D(scales,vec2(q.x,-q.z))),c=slope(texture2D(scales,vec2(q.x,-q.y)));
     hgt=a.x*w.x+b.x*w.y+c.x*w.z;
     // Softer on the face, so the eyes and mouth stay easy to read.
     float soft=wing>.5?.3:1.-.55*smoothstep(.25,.6,vRest.z)*smoothstep(1.75,1.95,vRest.y);
-    dH=(vec3(0.,-a.z,a.y)*w.x+vec3(b.y,0.,-b.z)*w.y+vec3(c.y,-c.z,0.)*w.z)*size*.03*soft;
+    dH=(vec3(0.,-a.z,a.y)*w.x+vec3(b.y,0.,-b.z)*w.y+vec3(c.y,-c.z,0.)*w.z)*size*.022*soft;
     if(wing<.5){
       float blot=sin(vRest.x*5.1+sin(vRest.y*4.3))*sin(vRest.y*5.7+vRest.z*3.9)*.5+.5;
       diffuseColor.rgb=mix(diffuseColor.rgb,back,soft*(.55*smoothstep(.1,.95,rn.y-rn.z*.35)+.16*blot));
@@ -83,7 +83,7 @@ normal=normalize(abs(det)*normal-sign(det)*(dot(dH,dFdx(vRest))*r1+dot(dH,dFdy(v
   return m;
 }
 // Eggs and shells: rows of scales that narrow towards the ends and fade out behind the character (gy = its height).
-const EGG=[24,24,300],HALF=[24,12,178];
+const EGG=[34,34,300],HALF=[34,17,178];
 const eggBumps=([cols,rows,gy])=>FX['bump'+rows]??=(()=>{
   const t=canvas(1024,512,g=>{const d=g.createImageData(1024,512);
     for(let y=0;y<512;y++)for(let x=0;x<1024;x++){
@@ -107,7 +107,7 @@ const badge=s=>tex['b'+s.c]??=canvas(256,256,g=>{g.fillStyle='#fff6e2';g.fillRec
 const eggAt=a=>{const y=-Math.cos(a);return new T.Vector2(Math.max(1e-4,Math.sin(a)*(.98-.17*y)),1.32+1.32*y)};
 function lathe(to,n){return new T.LatheGeometry(Array.from({length:n+1},(_,i)=>eggAt(to*i/n)),48,-Math.PI)}
 function makeEgg(){
-  const g=new T.Group(),e=new T.Mesh(lathe(Math.PI,40),std('#fff',{roughness:.38,bumpMap:eggBumps(EGG),bumpScale:.035}));e.position.y=.22;g.add(e);g.userData.egg=e;
+  const g=new T.Group(),e=new T.Mesh(lathe(Math.PI,40),std('#fff',{roughness:.38,bumpMap:eggBumps(EGG),bumpScale:.026}));e.position.y=.22;g.add(e);g.userData.egg=e;
   // A dark core ring covered in 320 thin twigs, laid roughly around the rim.
   const nest=new T.Group(),N=320,br=['#6b4526','#8a5f38','#4a2f1d','#a57e52','#7a5233'].map(c=>new T.Color(c));
   for(let i=0;i<3;i++){const t=new T.Mesh(new T.TorusGeometry(1.08+i*.08,.15,8,36),std('#3a2416',{roughness:1}));t.rotation.x=Math.PI/2;t.position.y=.13+i*.14;nest.add(t)}
@@ -125,7 +125,7 @@ function makeShell(){
   const geo=lathe(1.62,14),p=geo.attributes.position,n=15;
   for(let s=0;s<=48;s++){const i=s*n+n-1;p.setY(i,p.getY(i)+(s%6<3?s%6:6-s%6)*.12-.12)}
   geo.computeVertexNormals();
-  return new T.Mesh(geo,std('#fff',{side:T.DoubleSide,roughness:.42,bumpMap:eggBumps(HALF),bumpScale:.035}));
+  return new T.Mesh(geo,std('#fff',{side:T.DoubleSide,roughness:.42,bumpMap:eggBumps(HALF),bumpScale:.026}));
 }
 // Built with the origin on top of the head, about 0.5 units tall.
 const TOPPER={
