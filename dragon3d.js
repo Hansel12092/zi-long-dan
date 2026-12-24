@@ -26,21 +26,88 @@ function canvas(w,h,draw){const c=document.createElement('canvas');c.width=w;c.h
 const glyph=(g,c,x,y,s)=>{g.fillStyle=INK;g.textAlign='center';g.textBaseline='middle';g.font=`${s}px ${KAI}`;g.fillText(c,x,y);g.lineJoin='round';g.strokeStyle=INK;g.lineWidth=s*.022;g.strokeText(c,x,y)};
 // The models read their colours from columns 0-4 of a 32px palette: pupils, eyes, body, membrane, horns.
 const skin=k=>tex['s'+k]??=(()=>{const t=canvas(32,32,g=>['#ffffff','#ffffff',k[0],k[2],'#fff0cf'].forEach((c,i)=>{g.fillStyle=c;g.fillRect(i,0,1,32)}));t.flipY=false;t.magFilter=t.minFilter=T.NearestFilter;t.generateMipmaps=false;return t})();
+/* ---------- Scales ---------- */
+// Height (0-1) of overlapping, staggered scales. One scale is 1 wide and shows 1 row; its tip points towards +y.
+function scaleAt(x,y){
+  const top=Math.floor(y)-1,at=row=>{const q=x+(row&1)*.5,u=q-Math.floor(q)-.5,v=y-row;return{u,v,edge:1+Math.cos(u*Math.PI)**.75-v}};
+  let a=at(top);if(a.edge<=0)a=at(top+1);
+  const e=Math.min(1,a.edge/.3);
+  return e*(2-e)*(.45+.4*a.v/2+.15*Math.cos(a.u*Math.PI));
+}
+// Tile of 8 x 10 scales: red = height, green and blue = slope, so the shader needs one read per side.
+const scales=()=>FX.scales??=(()=>{
+  const n=256,h=new Float32Array(n*n),d=new Uint8Array(n*n*4),b=v=>Math.max(0,Math.min(255,Math.round(127.5+v*6*127.5)));
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++)h[y*n+x]=scaleAt(x/n*8,y/n*10);
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){const w=(i,j)=>h[(j+n)%n*n+(i+n)%n],i=(y*n+x)*4;d[i]=h[y*n+x]*255;d[i+1]=b((w(x+1,y)-w(x-1,y))/2);d[i+2]=b((w(x,y+1)-w(x,y-1))/2);d[i+3]=255}
+  const t=new T.DataTexture(d,n,n);t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;return t;
+})();
+/* Dragon skin: scales on the body, plates on the belly, rings on the horns, fine creases on the wings.
+   The pattern is placed by each point's resting position, so it stays put on the skin while the dragon moves. */
+function scaly(m){
+  const u=m.userData.u={scales:{value:scales()},back:{value:new T.Color()}};
+  m.extensions={derivatives:true};m.customProgramCacheKey=()=>'scaly';
+  m.onBeforeCompile=s=>{
+    Object.assign(s.uniforms,u);
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vRest,vRestN;').replace('#include <begin_vertex>','#include <begin_vertex>\nvRest=position;vRestN=normal;');
+    s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
+varying vec3 vRest,vRestN;uniform sampler2D scales;uniform vec3 back;
+vec3 slope(vec4 c){return vec3(c.r,(c.gb-.5)*FINE);}`.replace('FINE',(2/6*256).toFixed(1)))
+    .replace('#include <map_fragment>',`#include <map_fragment>
+float part=floor(vUv.x*32.),hgt=1.;vec3 dH=vec3(0.),rn=normalize(vRestN);
+if(part>1.5){
+  float belly=step(2.5,part)*step(part,3.5)*step(abs(vRest.x),.5)*step(0.,vRest.z),wing=step(2.5,part)*step(part,3.5)*(1.-belly);
+  if(part>3.5||belly>.5){
+    float f=part>3.5?17.:9.,c=fract(vRest.y*f),e=smoothstep(0.,.22,c);
+    hgt=e*(1.-.35*c);dH.y=(c<.22?1.:-.35)*f*(part>3.5?.006:.012);
+    diffuseColor.rgb*=mix(.74,1.04,hgt);
+  }else{
+    float size=wing>.5?1.7:.92;vec3 q=vRest*size,w=pow(abs(rn),vec3(6.));w/=w.x+w.y+w.z;
+    vec3 a=slope(texture2D(scales,vec2(q.z,-q.y))),b=slope(texture2D(scales,vec2(q.x,-q.z))),c=slope(texture2D(scales,vec2(q.x,-q.y)));
+    hgt=a.x*w.x+b.x*w.y+c.x*w.z;
+    // Softer on the face, so the eyes and mouth stay easy to read.
+    float soft=wing>.5?.3:1.-.55*smoothstep(.25,.6,vRest.z)*smoothstep(1.75,1.95,vRest.y);
+    dH=(vec3(0.,-a.z,a.y)*w.x+vec3(b.y,0.,-b.z)*w.y+vec3(c.y,-c.z,0.)*w.z)*size*.03*soft;
+    if(wing<.5){
+      float blot=sin(vRest.x*5.1+sin(vRest.y*4.3))*sin(vRest.y*5.7+vRest.z*3.9)*.5+.5;
+      diffuseColor.rgb=mix(diffuseColor.rgb,back,soft*(.55*smoothstep(.1,.95,rn.y-rn.z*.35)+.16*blot));
+    }
+    diffuseColor.rgb*=mix(1.,mix(.5,1.16,hgt),soft);
+  }
+}`)
+    .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+(.55-hgt)*.45*step(1.5,part),.12,1.);')
+    .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+{vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition),r1=cross(py,normal),r2=cross(normal,px);
+float det=dot(px,r1)*faceDirection;
+normal=normalize(abs(det)*normal-sign(det)*(dot(dH,dFdx(vRest))*r1+dot(dH,dFdy(vRest))*r2));}`);
+  };
+  return m;
+}
+// Eggs and shells: rows of scales that narrow towards the ends and fade out behind the character (gy = its height).
+const EGG=[24,24,300],HALF=[24,12,178];
+const eggBumps=([cols,rows,gy])=>FX['bump'+rows]??=(()=>{
+  const t=canvas(1024,512,g=>{const d=g.createImageData(1024,512);
+    for(let y=0;y<512;y++)for(let x=0;x<1024;x++){
+      const far=Math.min(1,Math.max(0,(Math.hypot(x-512,y-gy)-88)/60)),f=.2+.8*far*far*(3-2*far),h=(.86+(scaleAt(x/1024*cols,y/512*rows)-.86)*f)*255,i=(y*1024+x)*4;
+      d.data[i]=d.data[i+1]=d.data[i+2]=h;d.data[i+3]=255}
+    g.putImageData(d,0,0)});
+  t.encoding=T.LinearEncoding;return t})();
+// Shade between the scales, painted into the colour as well so it shows from any angle.
+const shade=(g,kind)=>{g.save();g.globalCompositeOperation='multiply';g.globalAlpha=.5;g.drawImage(eggBumps(kind).image,0,0);g.restore()};
 const eggSkin=(s,k)=>tex['e'+s.c+s.prog+k]??=canvas(1024,512,g=>{
   g.fillStyle=k[0];g.fillRect(0,0,1024,512);g.fillStyle=k[2];
   for(const [x,y,r] of[[395,130,26],[640,120,20],[350,300,24],[690,290,30],[620,430,20],[420,440,18],[90,200,30],[200,330,24],[860,180,28],[950,340,24],[240,120,18],[800,420,22]]){g.beginPath();g.ellipse(x,y,r,r*.9,0,0,7);g.fill()}
-  glyph(g,s.c,512,300,190);
+  shade(g,EGG);glyph(g,s.c,512,300,190);
   const pts=[[400,196],[430,160],[462,196],[494,158],[528,198],[562,160],[594,194],[624,158],[656,190],[690,160]],from=[0,3,2,1,0][s.prog]??0,to=[0,6,7,9,10][s.prog]??0;
   if(to){g.strokeStyle=INK;g.lineWidth=9;g.lineJoin=g.lineCap='round';g.beginPath();pts.slice(from,to).forEach(p=>g.lineTo(...p));g.stroke()}
 });
-const shellSkin=(s,k)=>tex['h'+s.c+k]??=canvas(1024,512,g=>{g.fillStyle=k[2];g.fillRect(0,0,1024,512);g.fillStyle=k[0];for(const [x,y] of[[330,330],[700,300],[150,280],[880,360]]){g.beginPath();g.arc(x,y,30,0,7);g.fill()}glyph(g,s.c,512,178,200)});
+const shellSkin=(s,k)=>tex['h'+s.c+k]??=canvas(1024,512,g=>{g.fillStyle=k[2];g.fillRect(0,0,1024,512);g.fillStyle=k[0];for(const [x,y] of[[330,330],[700,300],[150,280],[880,360]]){g.beginPath();g.arc(x,y,30,0,7);g.fill()}shade(g,HALF);glyph(g,s.c,512,178,200)});
 const badge=s=>tex['b'+s.c]??=canvas(256,256,g=>{g.fillStyle='#fff6e2';g.fillRect(0,0,256,256);glyph(g,s.c,128,136,186)});
 
 /* ---------- Parts ---------- */
 const eggAt=a=>{const y=-Math.cos(a);return new T.Vector2(Math.max(1e-4,Math.sin(a)*(.98-.17*y)),1.32+1.32*y)};
 function lathe(to,n){return new T.LatheGeometry(Array.from({length:n+1},(_,i)=>eggAt(to*i/n)),48,-Math.PI)}
 function makeEgg(){
-  const g=new T.Group(),e=new T.Mesh(lathe(Math.PI,40),std('#fff',{roughness:.35}));e.position.y=.22;g.add(e);g.userData.egg=e;
+  const g=new T.Group(),e=new T.Mesh(lathe(Math.PI,40),std('#fff',{roughness:.38,bumpMap:eggBumps(EGG),bumpScale:.035}));e.position.y=.22;g.add(e);g.userData.egg=e;
   // A dark core ring covered in 320 thin twigs, laid roughly around the rim.
   const nest=new T.Group(),N=320,br=['#6b4526','#8a5f38','#4a2f1d','#a57e52','#7a5233'].map(c=>new T.Color(c));
   for(let i=0;i<3;i++){const t=new T.Mesh(new T.TorusGeometry(1.08+i*.08,.15,8,36),std('#3a2416',{roughness:1}));t.rotation.x=Math.PI/2;t.position.y=.13+i*.14;nest.add(t)}
@@ -58,7 +125,7 @@ function makeShell(){
   const geo=lathe(1.62,14),p=geo.attributes.position,n=15;
   for(let s=0;s<=48;s++){const i=s*n+n-1;p.setY(i,p.getY(i)+(s%6<3?s%6:6-s%6)*.12-.12)}
   geo.computeVertexNormals();
-  return new T.Mesh(geo,std('#fff',{side:T.DoubleSide,roughness:.4}));
+  return new T.Mesh(geo,std('#fff',{side:T.DoubleSide,roughness:.42,bumpMap:eggBumps(HALF),bumpScale:.035}));
 }
 // Built with the origin on top of the head, about 0.5 units tall.
 const TOPPER={
@@ -76,7 +143,7 @@ const TOPPER={
 async function makeRig(src,chestY){
   const g=await parse(src),root=g.scene,ray=new T.Raycaster(),bones={};let mesh;
   root.traverse(o=>{if(o.isSkinnedMesh)mesh=o;if(o.isBone)bones[o.name.replace(/[^A-Za-z0-9]/g,'')]=o});
-  mesh.frustumCulled=false;mesh.material=std('#fff',{roughness:.55,side:T.DoubleSide});
+  mesh.frustumCulled=false;mesh.material=scaly(std('#fff',{roughness:.55,side:T.DoubleSide}));
   const mixer=new T.AnimationMixer(root),clips=Object.fromEntries(g.animations.map(a=>[a.name,mixer.clipAction(a)]));
   clips.Flying_Idle.play();mixer.update(.01);root.updateMatrixWorld(true);
   const hit=(o,d)=>{ray.set(new T.Vector3(...o),new T.Vector3(...d));return ray.intersectObject(mesh)[0]};
@@ -198,8 +265,8 @@ function sparks(n,colors,speed,y=1.4){
 }
 function shards(k){
   for(let i=0;i<24;i++){
-    const a=rnd(0,6.28),t=rnd(.2,1.7),geo=new T.SphereGeometry(1,3,2,0,rnd(.35,.6),1.2,rnd(.35,.6));geo.center();
-    const m=new T.Mesh(geo,std(i%4?k[0]:k[2],{side:T.DoubleSide,roughness:.4}));m.rotation.set(rnd(0,6),rnd(0,6),rnd(0,6));
+    const a=rnd(0,6.28),t=rnd(.2,1.7),geo=new T.SphereGeometry(1,3,2,0,rnd(.35,.6),1.2,rnd(.35,.6));geo.center();geo.attributes.uv.array.forEach((v,i,a)=>a[i]=v*.35);
+    const m=new T.Mesh(geo,std(i%4?k[0]:k[2],{side:T.DoubleSide,roughness:.4,bumpMap:scales(),bumpScale:.03}));m.rotation.set(rnd(0,6),rnd(0,6),rnd(0,6));
     add(m,{x:Math.sin(a)*Math.sin(t)*.8,y:1.5+Math.cos(t)*1.1,z:Math.cos(a)*Math.sin(t)*.8,v:[Math.sin(a)*rnd(1.5,3.4),rnd(2.4,5.4),Math.cos(a)*rnd(.8,2.4)],g:-10,life:rnd(1.5,2.3),spin:rnd(-9,9),bounce:true});
   }
 }
@@ -238,7 +305,7 @@ function dress(s){
   for(const g of[rigs.egg.userData.egg,rigs.young.mesh,rigs.adult.mesh])g.material.emissiveIntensity=0;
   if(!s.stage){const e=rigs.egg;e.userData.egg.material.map=eggSkin(s,k);e.userData.egg.material.needsUpdate=true;e.add(e.userData.nest);stage.add(e);return}
   const r=rigs[s.stage===3?'adult':'young'],baby=s.stage===1,m=r.mesh.material;
-  m.map=skin(k);m.metalness=s.shiny?.25:0;m.roughness=s.shiny?.28:.55;m.needsUpdate=true;
+  m.map=skin(k);m.userData.u.back.value.set(k[1]);m.metalness=s.shiny?.25:0;m.roughness=s.shiny?.28:.55;m.needsUpdate=true;
   r.face.material.map=badge(s);r.face.material.needsUpdate=true;r.tag.visible=!baby;
   r.joy.userData.lid.color.set(k[0]);
   r.hat.clear();r.hat.add(...TOPPER[s.t]());
