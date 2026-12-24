@@ -31,8 +31,8 @@ After every page the player earns a fruit to toss to the dragon.
 
 ## Saving progress
 
-- Progress is saved automatically in the browser, separately for each player on the device.
-- The progress button in the nest (玩家的進度) shows a 12-character progress code. Type it on any device to carry on. The code holds each dragon's growth, not the player's name.
+- Children tap or type their name when the game opens. Progress is saved automatically under that name, in that browser on that device only.
+- As a backup, or to change devices, 我的進度 shows a 12-character progress code. Type it on any device to carry on. The code holds each dragon's growth, not the player's name.
 
 ## Changing the text
 

@@ -75,9 +75,11 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
 details .row{margin-top:8px}
 select{background:var(--deep);border:0;border-radius:14px;min-height:44px;padding:0 14px;font-size:16px}
 .code{font-size:clamp(25px,7.6vw,36px);letter-spacing:.04em;text-align:center;background:var(--cream);color:var(--ink);border-radius:18px;padding:14px 8px;user-select:all;white-space:nowrap;overflow-x:auto}
-.who{display:flex;flex-wrap:wrap;gap:8px}
+.who{gap:8px}
 .who button{background:var(--deep);border-radius:14px;padding:8px 16px;min-height:48px}
-.who [aria-pressed=true]{background:var(--cream);color:var(--ink)}
+.who{display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr))}
+.who button{font-size:23px;line-height:1.25;overflow-wrap:anywhere}
+.who small{display:block;font-size:16px;color:#e9cdd0}
 .field{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 input{font:20px/1.2 var(--kai);color:var(--ink);background:var(--cream);border:0;border-radius:14px;padding:0 14px;min-height:48px;width:100%}
 .fruit{font:84px/1.1 "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;text-align:center}
@@ -140,9 +142,14 @@ const cur=()=>F[S.sel];
 const open=()=>S.all?F.length:Math.min(F.length,3+F.filter(f=>D(f).stage>0).length);
 /* The current player is saved after every find. ALL keeps every player on this device, so classmates can share a tablet. */
 let kids={};
-const save=()=>{kids[S.id]=S;try{localStorage.setItem(KEY,JSON.stringify(S));localStorage.setItem(ALL,JSON.stringify(kids))}catch{}};
+const save=()=>{if(S.id)kids[S.id]=S;try{localStorage.setItem(KEY,JSON.stringify(S));localStorage.setItem(ALL,JSON.stringify(kids))}catch{}};
 const newId=()=>'p'+Date.now().toString(36)+Math.floor(Math.random()*1e4).toString(36);
 const newName=()=>{let n=1;while(Object.values(kids).some(k=>k.name==='玩家 '+n))n++;return'玩家 '+n};
+// The same name typed a little differently (spaces, capitals, full-width letters) is still the same child.
+const plain=t=>t.normalize('NFKC').replace(/\s+/g,'').toLowerCase();
+const named=t=>Object.values(kids).find(k=>plain(k.name)===plain(t));
+const hatched=s=>F.filter(f=>s.d[f.c]?.stage>0).length;
+const started=s=>Object.values(s.d||{}).some(d=>d.stage||d.prog);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 
 /* ---------- Progress codes ----------
@@ -285,35 +292,48 @@ function goal(d){
   return d.shiny?['再玩一次','三種遊戲輪流玩']:['挑戰閃閃大龍','連續 5 題一次做對，大龍就會閃閃發光'];
 }
 function nest(){
+  if(!S.id)return names();
   clearTimeout(timer);R=null;wipe=false;if(solid)Dragon3D.fruit?.(null);
   const f=cur(),d=D(f),n=open(),[go,why]=goal(d);
   const grown=F.filter(f=>D(f).stage===3).length;
-  $('#panel').innerHTML=`<div class="row"><h2>選一條龍</h2><p>大龍 ${grown} / ${F.length}</p></div>
+  $('#panel').innerHTML=`<div class="row"><h2>${esc(S.name)}，選一條龍</h2><p>大龍 ${grown} / ${F.length}</p></div>
   <div class="nest">${F.map((g,i)=>`<button data-i="${i}" aria-pressed="${i===S.sel}" ${i<n?'':'disabled'}>${art(g)}${i<n?g.n:'未發現'}</button>`).join('')}</div>
   ${n<F.length?'<p>每孵出一條龍，就會發現一顆新龍蛋。</p>':''}
   <button class="big" id="go">${go}</button><p>${why}</p>
-  <button class="soft" id="mine">${esc(S.name)}的進度（下課前儲存）</button>
+  <div class="row"><button class="soft" id="swap" style="flex:1">換玩家</button><button class="soft" id="mine" style="flex:1">我的進度</button></div>
   <div><p style="margin-bottom:8px">${f.n}愛吃的字（按一下聽讀音）</p><div class="chips">${[...f.core].map(c=>`<button data-c="${c}" class="${S.ate[c]?'ate':''}" aria-label="${c}，${W[c]}">${c}</button>`).join('')}</div><p id="word" aria-live="polite" style="min-height:1.5em;margin-top:6px"></p></div>
   <details><summary>家長和老師設定</summary>
     <div class="row"><label for="voice">讀音</label><select id="voice"><option value="zh-HK">廣東話</option><option value="zh-CN">普通話</option><option value="off">靜音</option></select></div>
     <div class="row"><span>打開全部龍蛋</span><button class="soft" id="all">${S.all?'已打開':'打開'}</button></div>
-    <div class="row"><span>清除${esc(S.name)}的進度</span><button class="soft" id="wipe">清除</button></div></details>`;
+    <div class="row"><span>刪除玩家「${esc(S.name)}」和所有進度</span><button class="soft" id="wipe">刪除</button></div></details>`;
   $('#voice').value=S.voice;
   pet();
 }
+/* ---------- Who is playing? The first screen: tap your name, or type it ---------- */
+function names(note=''){
+  clearTimeout(timer);R=null;if(solid)Dragon3D.fruit?.(null);
+  const all=Object.values(kids);
+  $('#panel').innerHTML=`<h2 style="font-size:32px">${all.length?'你是誰？':'你叫甚麼名字？'}</h2>
+  ${all.length?`<p>按你的名字，繼續養龍。</p><div class="who">${all.map(k=>`<button data-kid="${esc(k.id)}">${esc(k.name)}<small>${hatched(k)?`${hatched(k)} 條龍`:'龍蛋'}</small></button>`).join('')}</div><h2>第一次玩？</h2>`:'<p>下次來玩，按你的名字就能找回你的龍。</p>'}
+  <form class="field" id="enter"><input id="hello" aria-label="你的名字" placeholder="輸入你的名字" maxlength="12" autocomplete="off" spellcheck="false"><button class="soft">開始</button></form>
+  <p id="note" role="status" style="min-height:1.45em">${note}</p>`;
+  pet();
+}
+
 /* ---------- Saving progress ---------- */
 function mine(note=''){
   R=null;save();
   const link=window===window.top&&location.protocol.startsWith('http');
   $('#panel').innerHTML=`<div class="row"><h2>${esc(S.name)}的進度</h2><button class="soft" id="back">回龍巢</button></div>
-  <p>這部裝置已自動儲存。想在另一部裝置繼續玩，請抄下這個進度碼：</p>
+  <p>已經儲存好了！下次在這部裝置按「${esc(S.name)}」就能繼續。</p>
+  <button class="big" id="swap">下課了，換玩家</button>
+  <p>想在另一部裝置繼續玩，請抄下這個進度碼：</p>
   <div class="code" id="code">${toCode(S)}</div>
   <div class="row"><button class="soft" id="copy">複製進度碼</button>${link?'<button class="soft" id="link">複製進度連結</button>':''}</div>
   <p id="note" role="status" style="min-height:1.45em">${note}</p>
-  <h2>繼續上一課</h2>
+  <h2>用進度碼繼續</h2>
   <form class="field" id="load"><input id="typed" aria-label="輸入進度碼" placeholder="輸入進度碼" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20"><button class="soft">載入</button></form>
-  <h2>誰在玩？</h2>
-  <div class="who">${Object.values(kids).map(k=>`<button data-kid="${esc(k.id)}" aria-pressed="${k.id===S.id}">${esc(k.name)}</button>`).join('')}<button id="kid">加新玩家</button></div>
+  <h2>改名</h2>
   <form class="field" id="rename"><input id="name" aria-label="玩家名字" value="${esc(S.name)}" maxlength="12" autocomplete="off"><button class="soft">改名</button></form>`;
 }
 function become(s){S={...S,...s};if(!(S.sel<open()))S.sel=0;save();pet()}
@@ -330,7 +350,7 @@ function fromLink(){
   if(same){become(same);nest();return true}
   R=null;clearTimeout(timer);const n=F.filter(f=>s.d[f.c].stage>0).length;
   $('#panel').innerHTML=`<h2 style="font-size:32px">歡迎回來！</h2><p>找到一個進度：已孵出 ${n} 條龍。</p><button class="big" id="yes">繼續這個進度</button><button class="soft" id="back">不用了</button>`;
-  $('#yes').onclick=()=>{newKid(s);nest()};
+  $('#yes').onclick=()=>{newKid(s);mine('進度已載入！請在下面改成你的名字。')};
   return true;
 }
 
@@ -433,25 +453,37 @@ $('#panel').addEventListener('click',e=>{
   if(b.id==='mine')mine();
   if(b.id==='copy')copy(toCode(S),'已複製進度碼！');
   if(b.id==='link')copy(location.origin+location.pathname+'#'+toCode(S),'已複製連結！下次打開就能繼續。');
-  if(b.id==='kid'){newKid();mine('你好！可以在下面改名。')}
-  if(b.dataset.kid&&b.dataset.kid!==S.id){become(kids[b.dataset.kid]);mine(`你好，${esc(S.name)}！`)}
+  if(b.id==='swap'){save();names()}
+  if(b.dataset.kid){become(kids[b.dataset.kid]);tone(523,659,784);nest();react('yes')}
   if(b.id==='all'){S.all=!S.all;if(S.sel>=open())S.sel=0;save();nest();$('details').open=true}
   if(b.id==='wipe'){
-    if(!wipe){wipe=true;b.textContent='再按一次清除';return}
-    S={...S,sel:0,d:{},ate:{}};save();nest();
+    if(!wipe){wipe=true;b.textContent='再按一次刪除';return}
+    delete kids[S.id];S={sel:0,all:false,voice:S.voice,d:{},ate:{}};save();names();
   }
 });
 $('#panel').addEventListener('change',e=>{if(e.target.id==='voice'){S.voice=e.target.value;save();say('你好')}});
 
 $('#panel').addEventListener('submit',e=>{
   e.preventDefault();
-  if(e.target.id==='rename'){S.name=$('#name').value.trim()||S.name;mine('已改名！')}
+  if(e.target.id==='enter'){
+    const n=$('#hello').value.trim();
+    if(!plain(n)){$('#note').textContent='請先輸入你的名字。';return}
+    const old=named(n);if(old)become(old);else newKid({name:n});
+    tone(523,659,784);nest();react('yes');return;
+  }
+  if(e.target.id==='rename'){
+    const n=$('#name').value.trim(),other=named(n);
+    if(!plain(n))return mine('請先輸入你的名字。');
+    if(other&&other.id!==S.id)return mine('這個名字已經有人用了，請加上姓氏或班別。');
+    S.name=n;mine('已改名！');
+  }
   if(e.target.id==='load'){
     const s=fromCode($('#typed').value);
     if(!s){$('#note').textContent='這個進度碼不對，請再看清楚。';tone(196);$('#note').scrollIntoView({block:'nearest'});return}
-    const same=Object.values(kids).find(k=>toCode(k)===toCode(s));
-    if(same)become(same);else newKid(s);
-    tone(523,659,784);mine(same?`歡迎回來，${esc(S.name)}！`:'進度已載入！可以在下面改名。');
+    // A child who has just typed their name keeps it; anyone with dragons already is never overwritten.
+    const same=started(S)?Object.values(kids).find(k=>toCode(k)===toCode(s)):null,fresh=!started(S);
+    if(fresh)become(s);else if(same)become(same);else newKid(s);
+    tone(523,659,784);mine(fresh||same?`歡迎回來，${esc(S.name)}！`:'進度已載入！請在下面改成你的名字。');
   }
 });
 window.addEventListener('hashchange',fromLink);
@@ -460,9 +492,10 @@ function start(live){
   let kept=null;try{kept=JSON.parse(localStorage.getItem(KEY))}catch{}
   S={...S,...(live?.S||kept||{})};
   try{kids=JSON.parse(localStorage.getItem(ALL))||{}}catch{}
-  if(!S.id){S.id=newId();S.name=newName()} // saves made before there were players
+  if(!S.id&&started(S)){S.id=newId();S.name=newName()} // saves made before there were players
+  for(const k of Object.values(kids))if(/^玩家 \d+$/.test(k.name)&&!started(k)){delete kids[k.id];if(S.id===k.id)delete S.id} // never named, never played
   if(!(S.sel<open()))S.sel=0;
-  save();nest();fromLink();
+  save();if(live?.S)nest();else names();fromLink();
 }
 window.claude?.hot?.snapshot(()=>({S}));
 async function go3d(){
