@@ -35,6 +35,10 @@ After every page the player earns one fruit to toss to the moving dragon. The pa
 - Children tap or type their name when the game opens. Progress is saved automatically under that name, in that browser on that device only.
 - Clearing the browser's data, or using another browser or device, starts from the beginning.
 
+## After changing dragon3d.js
+
+Change the `?v=` number on its `<script>` line at the end of `index.html`, so browsers fetch the new file instead of a saved copy.
+
 ## Changing the text
 
 The lettering file only contains characters the game uses. After adding new ones, run `python3 tools/make_font.py path/to/TW-Kai.ttf`.
