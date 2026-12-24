@@ -34,47 +34,31 @@ function scaleAt(x,y){
   const e=Math.min(1,a.edge/.3);
   return e*(2-e)*(.45+.4*a.v/2+.15*Math.cos(a.u*Math.PI));
 }
-// Tile of 8 x 10 scales: red = height, green and blue = slope, so the shader needs one read per side.
-const scales=()=>FX.scales??=(()=>{
-  const n=256,h=new Float32Array(n*n),d=new Uint8Array(n*n*4),b=v=>Math.max(0,Math.min(255,Math.round(127.5+v*6*127.5)));
-  for(let y=0;y<n;y++)for(let x=0;x<n;x++)h[y*n+x]=scaleAt(x/n*8,y/n*10);
-  for(let y=0;y<n;y++)for(let x=0;x<n;x++){const w=(i,j)=>h[(j+n)%n*n+(i+n)%n],i=(y*n+x)*4;d[i]=h[y*n+x]*255;d[i+1]=b((w(x+1,y)-w(x-1,y))/2);d[i+2]=b((w(x,y+1)-w(x,y-1))/2);d[i+3]=255}
-  const t=new T.DataTexture(d,n,n);t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;return t;
-})();
-/* Dragon skin: scales on the body, plates on the belly, rings on the horns, fine creases on the wings.
-   The pattern is placed by each point's resting position, so it stays put on the skin while the dragon moves. */
-function scaly(m){
-  const u=m.userData.u={scales:{value:scales()},back:{value:new T.Color()}};
-  m.extensions={derivatives:true};m.customProgramCacheKey=()=>'scaly';
+// Tile of 8 x 10 scales, for the flying pieces of shell.
+const scales=()=>FX.scales??=(()=>{const t=canvas(256,256,g=>{const d=g.createImageData(256,256);
+    for(let y=0;y<256;y++)for(let x=0;x<256;x++){const i=(y*256+x)*4;d.data[i]=d.data[i+1]=d.data[i+2]=scaleAt(x/32,y/25.6)*255;d.data[i+3]=255}
+    g.putImageData(d,0,0)});
+  t.encoding=T.LinearEncoding;return t})();
+/* Dragon skin: smooth, with a darker back, plates on the belly and rings on the horns.
+   These are placed by each point's resting position, so they stay put on the skin while the dragon moves. */
+function hide(m){
+  const u=m.userData.u={back:{value:new T.Color()}};
+  m.extensions={derivatives:true};m.customProgramCacheKey=()=>'hide';
   m.onBeforeCompile=s=>{
     Object.assign(s.uniforms,u);
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vRest,vRestN;').replace('#include <begin_vertex>','#include <begin_vertex>\nvRest=position;vRestN=normal;');
-    s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
-varying vec3 vRest,vRestN;uniform sampler2D scales;uniform vec3 back;
-vec3 slope(vec4 c){return vec3(c.r,(c.gb-.5)*FINE);}`.replace('FINE',(2/6*256).toFixed(1)))
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vRest,vRestN;uniform vec3 back;')
     .replace('#include <map_fragment>',`#include <map_fragment>
-float part=floor(vUv.x*32.),hgt=1.;vec3 dH=vec3(0.),rn=normalize(vRestN);
-if(part>1.5){
-  float belly=step(2.5,part)*step(part,3.5)*step(abs(vRest.x),.5)*step(0.,vRest.z),wing=step(2.5,part)*step(part,3.5)*(1.-belly);
-  if(part>3.5||belly>.5){
-    float f=part>3.5?17.:9.,c=fract(vRest.y*f),e=smoothstep(0.,.22,c);
-    hgt=e*(1.-.35*c);dH.y=(c<.22?1.:-.35)*f*(part>3.5?.006:.012);
-    diffuseColor.rgb*=mix(.74,1.04,hgt);
-  }else{
-    float size=wing>.5?2.3:1.3;vec3 q=vRest*size,w=pow(abs(rn),vec3(6.));w/=w.x+w.y+w.z;
-    vec3 a=slope(texture2D(scales,vec2(q.z,-q.y))),b=slope(texture2D(scales,vec2(q.x,-q.z))),c=slope(texture2D(scales,vec2(q.x,-q.y)));
-    hgt=a.x*w.x+b.x*w.y+c.x*w.z;
-    // Softer on the face, so the eyes and mouth stay easy to read.
-    float soft=wing>.5?.3:1.-.55*smoothstep(.25,.6,vRest.z)*smoothstep(1.75,1.95,vRest.y);
-    dH=(vec3(0.,-a.z,a.y)*w.x+vec3(b.y,0.,-b.z)*w.y+vec3(c.y,-c.z,0.)*w.z)*size*.022*soft;
-    if(wing<.5){
-      float blot=sin(vRest.x*5.1+sin(vRest.y*4.3))*sin(vRest.y*5.7+vRest.z*3.9)*.5+.5;
-      diffuseColor.rgb=mix(diffuseColor.rgb,back,soft*(.55*smoothstep(.1,.95,rn.y-rn.z*.35)+.16*blot));
-    }
-    diffuseColor.rgb*=mix(1.,mix(.5,1.16,hgt),soft);
-  }
+float part=floor(vUv.x*32.);vec3 dH=vec3(0.),rn=normalize(vRestN);
+bool horn=part>3.5,belly=part>2.5&&!horn&&abs(vRest.x)<.5&&vRest.z>0.;
+if(horn||belly){
+  float f=horn?17.:9.,c=fract(vRest.y*f);
+  dH.y=(c<.22?1.:-.35)*f*(horn?.006:.012);
+  diffuseColor.rgb*=mix(.74,1.04,smoothstep(0.,.22,c)*(1.-.35*c));
+}else if(part>1.5&&part<2.5){
+  float face=smoothstep(.25,.6,vRest.z)*smoothstep(1.75,1.95,vRest.y);
+  diffuseColor.rgb=mix(diffuseColor.rgb,back,(1.-.55*face)*.55*smoothstep(.1,.95,rn.y-rn.z*.35));
 }`)
-    .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+(.55-hgt)*.45*step(1.5,part),.12,1.);')
     .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
 {vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition),r1=cross(py,normal),r2=cross(normal,px);
 float det=dot(px,r1)*faceDirection;
@@ -143,7 +127,7 @@ const TOPPER={
 async function makeRig(src,chestY){
   const g=await parse(src),root=g.scene,ray=new T.Raycaster(),bones={};let mesh;
   root.traverse(o=>{if(o.isSkinnedMesh)mesh=o;if(o.isBone)bones[o.name.replace(/[^A-Za-z0-9]/g,'')]=o});
-  mesh.frustumCulled=false;mesh.material=scaly(std('#fff',{roughness:.55,side:T.DoubleSide}));
+  mesh.frustumCulled=false;mesh.material=hide(std('#fff',{roughness:.55,side:T.DoubleSide}));
   const mixer=new T.AnimationMixer(root),clips=Object.fromEntries(g.animations.map(a=>[a.name,mixer.clipAction(a)]));
   clips.Flying_Idle.play();mixer.update(.01);root.updateMatrixWorld(true);
   const hit=(o,d)=>{ray.set(new T.Vector3(...o),new T.Vector3(...d));return ray.intersectObject(mesh)[0]};
