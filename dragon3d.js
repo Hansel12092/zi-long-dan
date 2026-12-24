@@ -2,8 +2,8 @@
    Dragon3D.show(spec, reaction)  draws the big dragon
    Dragon3D.react('yes'|'no')     plays a reaction
    Dragon3D.transform(from, to, chars, done)  hatches or evolves with effects; done() runs at the burst
-   Dragon3D.fruit(kind, eaten)    puts a fruit in the scene to toss; eaten() runs when the dragon eats it
-   Dragon3D.toss()                throws it without dragging
+   Dragon3D.fruit(kind, done)     puts a fruit in the scene to toss; done(true) if the dragon catches it, done(false) if it misses
+   Dragon3D.toss()                throws it to the middle, without dragging
    Dragon3D.thumb(spec)           returns a small picture for the nest
    spec = {c: component, k: [main, dark, light], t: topper, stage: 0-3, prog, shiny} */
 {
@@ -122,7 +122,8 @@ const upArrow=()=>FX.up??=canvas(128,128,g=>{g.lineWidth=17;g.lineCap=g.lineJoin
 const halfWidth=z=>Math.tan(cam.fov*Math.PI/360)*(cam.position.z-z)*cam.aspect;
 const fruitHome=()=>new T.Vector3(Math.min(1.5,halfWidth(2)*.62),.62,2);
 /* While there is fruit, the dragon plays: eggs and hatchlings hop about, bigger dragons swoop.
-   Once thrown, it dashes to wherever the fruit is heading, so every throw is caught. */
+   Once thrown, it dashes for the fruit, but it can only reach so far: a throw aimed well away from it misses. */
+const REACH=[.8,.85,.95,1.05];
 const span=()=>Math.max(.3,Math.min(1.5,halfWidth(0)-[1.35,1.35,1.5,1.9][now.stage]));
 const swing=p=>p<=0||p>=1?0:(1-Math.cos(p*Math.PI))*Math.PI; // one full turn, eased; 0 again at the end
 function play(t,dt){
@@ -135,7 +136,7 @@ function play(t,dt){
     if(big){y=.3+Math.sin(a*2)*.32;turn=Math.cos(a)*.6;tilt=-Math.cos(a)*.24}
     else{y=Math.abs(Math.sin(a*3))*(now.stage?.42:.3);tilt=Math.sin(a*3)*(now.stage?.1:.16);turn=Math.cos(a)*.3}
     if(now.stage&&s>2)romp.twirl=swing((s%4.5)/.8);
-  }else if(want&&fruit){x=fruit.aim;y=.35;tilt=(romp.x-x)*.25;speed=9}
+  }else if(want&&fruit){x=fruit.dash;y=.35;tilt=(romp.x-x)*.25;speed=9}
   else if(want){x=romp.x;y=Math.abs(Math.sin((t-ateAt)/160))*.22;if(now.stage)romp.twirl=swing((t-ateAt-350)/800);else tilt=Math.sin((t-ateAt)/90)*.14}
   const k=1-Math.exp(-dt*speed);
   romp.x+=(x-romp.x)*k;romp.y+=(y-romp.y)*k;romp.turn+=(turn-romp.turn)*k;romp.tilt+=(tilt-romp.tilt)*k;
@@ -144,23 +145,36 @@ const settle=()=>{room=0;ateAt=-1e9;romp={x:0,y:0,turn:0,tilt:0,twirl:0}};
 function putFruit(kind,eaten){
   clearFruit();if(!kind)return;
   const o=new T.Group(),a=sprite(upArrow(),'#fff',false);o.add(...FRUIT[kind]());o.scale.setScalar(1.35);fxg.add(o,a);
-  fruit={o,a,eaten,home:fruitHome(),state:'wait',t0:performance.now()};o.position.copy(fruit.home);
+  fruit={o,a,eaten,kind,home:fruitHome(),state:'wait',t0:performance.now()};o.position.copy(fruit.home);
   R.domElement.style.touchAction='none'; // so an upward flick throws instead of scrolling the page
 }
 function clearFruit(){if(!fruit)return;fxg.remove(fruit.o,fruit.a);fruit.o.traverse(m=>{if(m.isMesh){m.material.dispose();if(m.geometry!==SPHERE)m.geometry.dispose()}});fruit.a.material.dispose();fruit=null;R.domElement.style.touchAction=''}
-function toss(aim=romp.x){if(!fruit||fruit.state==='fly')return;const A=span();fruit.aim=Math.max(-A,Math.min(A,aim));fruit.state='fly';fruit.from=fruit.o.position.clone();fruit.t0=performance.now();fruit.a.visible=false;setTimeout(eat,still?150:770)}
+function toss(aim=0){
+  if(!fruit||fruit.state==='fly')return;
+  const gap=aim-romp.x,far=REACH[now.stage],edge=halfWidth(0)-.3,A=span();
+  fruit.hit=Math.abs(gap)<=far;fruit.aim=Math.max(-edge,Math.min(edge,aim));
+  fruit.dash=Math.max(-A,Math.min(A,fruit.hit?aim:romp.x+Math.sign(gap)*far*.5));
+  fruit.state='fly';fruit.from=fruit.o.position.clone();fruit.t0=performance.now();fruit.a.visible=false;setTimeout(fruit.hit?eat:splat,still?150:fruit.hit?770:920);
+}
+// Missed: the fruit hits the ground and bursts, and the dragon shakes its head.
+function splat(){
+  if(!fruit)return;const{eaten,aim,kind}=fruit,c={apple:'#e0322b',orange:'#ff9420',grapes:'#7b3fb0',peach:'#ff9d8a',strawberry:'#e8283c',melon:'#ff5a5f'}[kind];clearFruit();
+  for(let i=0;i<(still?0:16);i++)add(ball(i%4?c:'#fff0c0',0,0,0,1,1,1,{roughness:.3}),{x:aim,y:.2,z:.9,v:[rnd(-1.7,1.7),rnd(1.4,3.4),rnd(-.4,1)],g:-9,life:rnd(.8,1.3),size:rnd(.05,.11),bounce:true});
+  act='no';actT=performance.now();clip('No');eaten?.(false);
+}
 function eat(){
   if(!fruit)return;const{eaten}=fruit,m=mouth();clearFruit();yaw=0;
   happyTo=performance.now()+2300;ateAt=performance.now();act='yes';actT=performance.now();clip('Yes');
   if(!still)for(let i=0;i<10;i++)add(sprite(soft(),['#ffd9a0','#ff9d8a','#fff0c0'][i%3],false),{x:m.x,y:m.y,z:m.z+.3,v:[rnd(-1.6,1.6),rnd(.4,2.2),rnd(.2,.8)],g:-6,life:.7,size:.14});
   add(sprite(emoji('😊'),'#fff',false),{x:m.x+(m.x>.2?-.95:.95),y:m.y+1,z:1.2,v:[0,.2,0],life:2.3,size:.75,grow:.25,wait:.15});
   for(let i=0;i<(still?4:13);i++){const x=rnd(-1.15,1.15);add(sprite(emoji('❤️'),'#fff',false),{x:m.x+x,y:m.y+rnd(-.2,.5),z:1.25,v:[x*.35+rnd(-.2,.2),rnd(.8,1.5),0],life:rnd(1.5,2.3),size:rnd(.26,.5),grow:.3,wait:still?0:i*.07})}
-  eaten?.();
+  eaten?.(true);
 }
 function moveFruit(t){
   if(!fruit)return;const{o,a,state}=fruit,home=fruitHome();
   if(state==='wait'){if(!still)o.position.lerp(new T.Vector3(home.x,home.y+Math.sin(t/260)*.07,home.z),.2);o.rotation.y=still?0:t/900;a.visible=true;a.position.set(o.position.x,o.position.y+.72+(still?0:(t/900%1)*.24),home.z);a.scale.setScalar(.42)}
   else if(state==='hold')a.visible=false;
+  else if(!fruit.hit){const p=Math.min(1,(t-fruit.t0)/900);o.position.lerpVectors(fruit.from,new T.Vector3(fruit.aim,.25,.9),p);o.position.y+=Math.sin(p*Math.PI)*2.1;o.rotation.x=p*9}
   else{const p=Math.min(1,(t-fruit.t0)/750),m=mouth();o.position.lerpVectors(fruit.from,m,p);o.position.y+=Math.sin(p*Math.PI)*.9;o.rotation.x=p*9;o.scale.setScalar(1.35*(p>.8?Math.max(.05,(1-p)*5):1))}
 }
 const ground2=new T.Plane(new T.Vector3(0,0,1),-2),aimer=new T.Raycaster();
@@ -206,7 +220,7 @@ function step(dt){
   fx=fx.filter(p=>{
     const o=p.o;p.age+=dt;if(p.age<0)return true;
     const q=p.age/p.life;
-    if(q>=1){fxg.remove(o);o.material.dispose();if(o.isMesh&&o.geometry!==FX.ring)o.geometry.dispose();return false}
+    if(q>=1){fxg.remove(o);o.material.dispose();if(o.isMesh&&o.geometry!==FX.ring&&o.geometry!==SPHERE)o.geometry.dispose();return false}
     o.visible=true;p.v[1]+=p.g*dt;o.position.x+=p.v[0]*dt;o.position.y+=p.v[1]*dt;o.position.z+=p.v[2]*dt;
     if(p.bounce&&o.position.y<.06&&p.v[1]<0){o.position.y=.06;p.v=[p.v[0]*.5,-p.v[1]*.32,p.v[2]*.5];p.spin*=.4}
     if(o.isSprite)o.material.rotation+=p.spin*dt;else if(p.spin){o.rotation.x+=p.spin*dt;o.rotation.z+=p.spin*.6*dt}
@@ -329,9 +343,9 @@ async function start(el){
     if(drag){const d=e.clientX-drag.x;drag.far=Math.max(drag.far,Math.abs(d));yaw=drag.yaw+d*.012}});
   const up=()=>{
     if(fruit?.state==='hold'){
-      // A tap, an upward flick, or carrying it up to the dragon all count as a toss.
+      // A flick lands where it was aimed, a tap goes to the middle. A tiny nudge doesn't count, so nobody loses a fruit by accident.
       const g=fruit.grab,a=g.log[0],b=g.log.at(-1),speed=a&&b&&b[0]>a[0]?(b[1]-a[1])/(b[0]-a[0])*1000:0;
-      if(g.far<8||speed>1.2||fruit.o.position.y-g.y>.5)toss(g.far<8?romp.x:fruit.o.position.x+(a&&b&&b[0]>a[0]?(b[2]-a[2])/(b[0]-a[0])*250:0));else fruit.state='wait';return;
+      if(g.far<8||speed>1.2||fruit.o.position.y-g.y>.5)toss(g.far<8?0:fruit.o.position.x+(a&&b&&b[0]>a[0]?(b[2]-a[2])/(b[0]-a[0])*250:0));else fruit.state='wait';return;
     }
     if(drag&&drag.far<6)api.react('yes');drag=null;yaw=Math.atan2(Math.sin(yaw),Math.cos(yaw))};
   c.addEventListener('pointerup',up);c.addEventListener('pointercancel',()=>{drag=null;if(fruit?.state==='hold')fruit.state='wait'});

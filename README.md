@@ -27,7 +27,7 @@ Then go to http://localhost:8765.
 - `fonts/`: 楷書 lettering
 - `vendor/`: three.js r147 and its GLTF loader
 
-After every page the player earns a fruit to toss to the dragon.
+After every page the player earns one fruit to toss to the moving dragon. A badly aimed throw misses, and the next page earns a new fruit. A miss never takes away learning progress.
 
 ## Saving progress
 
