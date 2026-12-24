@@ -19,7 +19,7 @@ const ball=(c,x,y,z,sx,sy=sx,sz=sx,o)=>{const m=new T.Mesh(SPHERE,std(c,o));m.po
 const cone=(c,x,y,z,r,h,rz=0)=>{const m=new T.Mesh(new T.ConeGeometry(r,h,14),std(c));m.position.set(x,y,z);m.rotation.z=rz;return m};
 const box=(c,x,y,z,a,b,d)=>{const m=new T.Mesh(new T.BoxGeometry(a,b,d),std(c));m.position.set(x,y,z);return m};
 const rod=(c,x,y,z,r,h,rz=0,rx=0)=>{const m=new T.Mesh(new T.CylinderGeometry(r,r,h,10),std(c));m.position.set(x,y,z);m.rotation.set(rx,0,rz);return m};
-let SPHERE,R,scene,cam,stage,host,ro,rigs={},tex={},pics={},now=null,act=null,actT=0,yaw=0,drag=null,last=0,fx=[],fxg,morph=null,jolt=0,sharp=2,pace=16,seen=0,fruit=null,happyTo=0;
+let SPHERE,R,scene,cam,stage,host,ro,rigs={},tex={},pics={},now=null,act=null,actT=0,yaw=0,drag=null,last=0,fx=[],fxg,morph=null,jolt=0,sharp=2,pace=16,seen=0,fruit=null,happyTo=0,ateAt=-1e9,room=0,romp={x:0,y:0,turn:0,tilt:0,twirl:0};
 
 /* ---------- Painted textures ---------- */
 function canvas(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'));const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;t.anisotropy=4;return t}
@@ -116,31 +116,52 @@ const FRUIT={
  strawberry:()=>[...(()=>{const m=cone('#e8283c',0,-.1,0,.25,.44);m.rotation.z=Math.PI;return[m,ball('#e8283c',0,.1,0,.255,.15,.255)]})(),...[0,1,2,3,4].map(i=>{const a=i*1.257,m=ball('#4f9d3a',Math.sin(a)*.12,.24,Math.cos(a)*.12,.1,.03,.06);m.rotation.y=a;return m}),...[0,1,2,3,4,5,6,7,8,9,10,11,12,13].map(i=>{const y=.06-(i%3)*.11,a=i*2.4,q=.25*(y+.32)/.44;return ball('#ffe27a',Math.sin(a)*q,y,Math.cos(a)*q,.016,.026,.016)})],
  melon:()=>[ball('#2f8b3d',0,0,0,.3,.28,.3,shine),...[-2,-1,0,1,2].map(i=>{const m=new T.Mesh(new T.TorusGeometry(.297,.018,6,30),std('#17562a'));m.rotation.y=i*.63;m.scale.y=.94;return m}),stem(.3)]
 };
-const mouth=()=>[new T.Vector3(0,1.55,.95),new T.Vector3(0,1.5,.85),new T.Vector3(0,1.2,.95),new T.Vector3(0,2,.98)][now.stage];
+const mouth=()=>new T.Vector3(...[[0,1.55,.95],[0,1.5,.85],[0,1.2,.95],[0,2,.98]][now.stage]).add(stage.position);
 const emoji=c=>FX['m'+c]??=canvas(128,128,g=>{g.font='92px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(c,64,70)});
 const upArrow=()=>FX.up??=canvas(128,128,g=>{g.lineWidth=17;g.lineCap=g.lineJoin='round';for(const c of['#7a2b12','#fff3c4']){g.strokeStyle=c;g.beginPath();g.moveTo(28,74);g.lineTo(64,36);g.lineTo(100,74);g.moveTo(64,40);g.lineTo(64,104);g.stroke();g.lineWidth=9}});
+const halfWidth=z=>Math.tan(cam.fov*Math.PI/360)*(cam.position.z-z)*cam.aspect;
+const fruitHome=()=>new T.Vector3(Math.min(1.5,halfWidth(2)*.62),.62,2);
+/* While there is fruit, the dragon plays: eggs and hatchlings hop about, bigger dragons swoop.
+   Once thrown, it dashes to wherever the fruit is heading, so every throw is caught. */
+const span=()=>Math.max(.3,Math.min(1.5,halfWidth(0)-[1.35,1.35,1.5,1.9][now.stage]));
+const swing=p=>p<=0||p>=1?0:(1-Math.cos(p*Math.PI))*Math.PI; // one full turn, eased; 0 again at the end
+function play(t,dt){
+  const party=t-ateAt<1300,want=!still&&!morph&&(fruit||party)?1:0,big=now.stage>1;
+  if(room!==want){room+=(want-room)*(1-Math.exp(-dt*5));if(Math.abs(room-want)<.003)room=want;frame(cam.aspect,1)}
+  let x=0,y=0,turn=0,tilt=0,speed=6;romp.twirl=0;
+  if(want&&fruit&&fruit.state!=='fly'){
+    const s=(t-fruit.t0)/1000,a=s*(big?1.7:1.5),A=span();
+    x=Math.sin(a)*A;
+    if(big){y=.3+Math.sin(a*2)*.32;turn=Math.cos(a)*.6;tilt=-Math.cos(a)*.24}
+    else{y=Math.abs(Math.sin(a*3))*(now.stage?.42:.3);tilt=Math.sin(a*3)*(now.stage?.1:.16);turn=Math.cos(a)*.3}
+    if(now.stage&&s>2)romp.twirl=swing((s%4.5)/.8);
+  }else if(want&&fruit){x=fruit.aim;y=.35;tilt=(romp.x-x)*.25;speed=9}
+  else if(want){x=romp.x;y=Math.abs(Math.sin((t-ateAt)/160))*.22;if(now.stage)romp.twirl=swing((t-ateAt-350)/800);else tilt=Math.sin((t-ateAt)/90)*.14}
+  const k=1-Math.exp(-dt*speed);
+  romp.x+=(x-romp.x)*k;romp.y+=(y-romp.y)*k;romp.turn+=(turn-romp.turn)*k;romp.tilt+=(tilt-romp.tilt)*k;
+}
+const settle=()=>{room=0;ateAt=-1e9;romp={x:0,y:0,turn:0,tilt:0,twirl:0}};
 function putFruit(kind,eaten){
   clearFruit();if(!kind)return;
   const o=new T.Group(),a=sprite(upArrow(),'#fff',false);o.add(...FRUIT[kind]());o.scale.setScalar(1.35);fxg.add(o,a);
-  const half=Math.tan(cam.fov*Math.PI/360)*(cam.position.z-2)*cam.aspect;
-  fruit={o,a,eaten,home:new T.Vector3(Math.min(1.35,half*.62),.62,2),state:'wait',t0:performance.now()};o.position.copy(fruit.home);
+  fruit={o,a,eaten,home:fruitHome(),state:'wait',t0:performance.now()};o.position.copy(fruit.home);
   R.domElement.style.touchAction='none'; // so an upward flick throws instead of scrolling the page
 }
 function clearFruit(){if(!fruit)return;fxg.remove(fruit.o,fruit.a);fruit.o.traverse(m=>{if(m.isMesh){m.material.dispose();if(m.geometry!==SPHERE)m.geometry.dispose()}});fruit.a.material.dispose();fruit=null;R.domElement.style.touchAction=''}
-function toss(){if(!fruit||fruit.state==='fly')return;fruit.state='fly';fruit.from=fruit.o.position.clone();fruit.t0=performance.now();fruit.a.visible=false;setTimeout(eat,still?150:620)}
+function toss(aim=romp.x){if(!fruit||fruit.state==='fly')return;const A=span();fruit.aim=Math.max(-A,Math.min(A,aim));fruit.state='fly';fruit.from=fruit.o.position.clone();fruit.t0=performance.now();fruit.a.visible=false;setTimeout(eat,still?150:770)}
 function eat(){
   if(!fruit)return;const{eaten}=fruit,m=mouth();clearFruit();yaw=0;
-  happyTo=performance.now()+2300;act='yes';actT=performance.now();clip('Yes');
+  happyTo=performance.now()+2300;ateAt=performance.now();act='yes';actT=performance.now();clip('Yes');
   if(!still)for(let i=0;i<10;i++)add(sprite(soft(),['#ffd9a0','#ff9d8a','#fff0c0'][i%3],false),{x:m.x,y:m.y,z:m.z+.3,v:[rnd(-1.6,1.6),rnd(.4,2.2),rnd(.2,.8)],g:-6,life:.7,size:.14});
-  add(sprite(emoji('😊'),'#fff',false),{x:.95,y:m.y+1,z:1.2,v:[0,.2,0],life:2.3,size:.75,grow:.25,wait:.15});
-  for(let i=0;i<(still?4:13);i++){const x=rnd(-1.15,1.15);add(sprite(emoji('❤️'),'#fff',false),{x,y:m.y+rnd(-.2,.5),z:1.25,v:[x*.35+rnd(-.2,.2),rnd(.8,1.5),0],life:rnd(1.5,2.3),size:rnd(.26,.5),grow:.3,wait:still?0:i*.07})}
+  add(sprite(emoji('😊'),'#fff',false),{x:m.x+(m.x>.2?-.95:.95),y:m.y+1,z:1.2,v:[0,.2,0],life:2.3,size:.75,grow:.25,wait:.15});
+  for(let i=0;i<(still?4:13);i++){const x=rnd(-1.15,1.15);add(sprite(emoji('❤️'),'#fff',false),{x:m.x+x,y:m.y+rnd(-.2,.5),z:1.25,v:[x*.35+rnd(-.2,.2),rnd(.8,1.5),0],life:rnd(1.5,2.3),size:rnd(.26,.5),grow:.3,wait:still?0:i*.07})}
   eaten?.();
 }
 function moveFruit(t){
-  if(!fruit)return;const{o,a,home,state}=fruit;
+  if(!fruit)return;const{o,a,state}=fruit,home=fruitHome();
   if(state==='wait'){if(!still)o.position.lerp(new T.Vector3(home.x,home.y+Math.sin(t/260)*.07,home.z),.2);o.rotation.y=still?0:t/900;a.visible=true;a.position.set(o.position.x,o.position.y+.72+(still?0:(t/900%1)*.24),home.z);a.scale.setScalar(.42)}
   else if(state==='hold')a.visible=false;
-  else{const p=Math.min(1,(t-fruit.t0)/600),m=mouth();o.position.lerpVectors(fruit.from,m,p);o.position.y+=Math.sin(p*Math.PI)*.9;o.rotation.x=p*9;o.scale.setScalar(1.35*(p>.8?Math.max(.05,(1-p)*5):1))}
+  else{const p=Math.min(1,(t-fruit.t0)/750),m=mouth();o.position.lerpVectors(fruit.from,m,p);o.position.y+=Math.sin(p*Math.PI)*.9;o.rotation.x=p*9;o.scale.setScalar(1.35*(p>.8?Math.max(.05,(1-p)*5):1))}
 }
 const ground2=new T.Plane(new T.Vector3(0,0,1),-2),aimer=new T.Raycaster();
 function reach(e){const b=R.domElement.getBoundingClientRect();aimer.setFromCamera({x:(e.clientX-b.left)/b.width*2-1,y:1-(e.clientY-b.top)/b.height*2},cam);return aimer.ray.intersectPlane(ground2,new T.Vector3())}
@@ -227,7 +248,7 @@ function clip(name){
 }
 function frame(w,h){
   // Ground sits 9% above the bottom edge, whatever the shape of the scene.
-  const H=Math.max(4.1,WIDE[now?.stage??0]/(w/h)),d=H/2/Math.tan(cam.fov*Math.PI/360);
+  const H=Math.max(4.1,WIDE[now?.stage??0]/(w/h))*(1+.25*room),d=H/2/Math.tan(cam.fov*Math.PI/360);
   cam.aspect=w/h;cam.position.set(0,H*.41+.5,d);cam.userData.y=H*.41+.5;cam.lookAt(0,H*.41,0);cam.updateProjectionMatrix();
 }
 function fit(){const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;R.setPixelRatio(Math.min(devicePixelRatio,sharp));R.setSize(w,h,false);frame(w,h);if(now)paint(performance.now(),0)}
@@ -241,7 +262,7 @@ function draw(t){
 function paint(t,dt){
   const joy=t<happyTo&&!morph,rig=now.stage?rigs[now.stage===3?'adult':'young']:null;
   if(rig){rig.joy.visible=joy;rig.eyes.visible=!joy}else rigs.egg.userData.joy.visible=joy;
-  moveFruit(t);
+  play(t,dt);moveFruit(t);
   pose(now,still?0:dt);
   if(!drag)yaw*=.94;
   let y=0,rz=0,sc=SIZE[now.stage],turn=0;step(dt);
@@ -263,8 +284,8 @@ function paint(t,dt){
   }else halo.material.opacity=0;
   jolt=Math.max(0,jolt-dt*2.2);cam.position.x=Math.sin(t*.07)*jolt*.12;cam.position.y=cam.userData.y+Math.cos(t*.09)*jolt*.1;
   const bob=now.stage>1&&!still?Math.sin(t/900)*.05:0;
-  stage.position.y=y+bob;stage.rotation.set(0,turn+yaw+(still?0:Math.sin(t/2600)*.16),rz);stage.scale.setScalar(sc);
-  const sh=scene.userData.shadow;sh.scale.setScalar([1.75,1.75,1.05,1.3][now.stage]*(1-y*.4));
+  stage.position.set(romp.x,y+bob+romp.y,0);stage.rotation.set(0,turn+yaw+romp.turn+romp.twirl+(still?0:Math.sin(t/2600)*.16),rz+romp.tilt);stage.scale.setScalar(sc);
+  const sh=scene.userData.shadow;sh.position.x=romp.x;sh.scale.setScalar([1.75,1.75,1.05,1.3][now.stage]*(1-Math.min(1,y+romp.y)*.4));
   R.render(scene,cam);
 }
 function thumb(s){
@@ -273,7 +294,7 @@ function thumb(s){
   for(const g of['young','adult']){rigs[g].joy.visible=false;rigs[g].eyes.visible=true}rigs.egg.userData.joy.visible=false;
   const keep=now,sh=scene.userData.shadow;
   dress(s);if(s.stage)pose(s,0);
-  stage.position.y=0;stage.rotation.set(0,s.stage?.25:0,0);stage.scale.setScalar([1.35,1.02,1.1,.95][s.stage]);sh.visible=fxg.visible=halo.visible=false;
+  stage.position.set(0,0,0);stage.rotation.set(0,s.stage?.25:0,0);stage.scale.setScalar([1.35,1.02,1.1,.95][s.stage]);sh.visible=fxg.visible=halo.visible=false;
   R.setPixelRatio(1);R.setSize(220,220,false);
   cam.aspect=1;cam.position.set(0,2.2,9.2);cam.lookAt(0,1.75,0);cam.updateProjectionMatrix();
   R.render(scene,cam);pics[key]=R.domElement.toDataURL();
@@ -304,13 +325,13 @@ async function start(el){
     if(fruit&&fruit.state==='wait'){const p=reach(e);if(p&&p.distanceTo(fruit.o.position)<.75){fruit.state='hold';fruit.grab={y:p.y,x:e.clientX,cy:e.clientY,far:0,log:[]};c.setPointerCapture(e.pointerId);return}}
     drag={x:e.clientX,yaw,far:0};c.setPointerCapture(e.pointerId)});
   c.addEventListener('pointermove',e=>{
-    if(fruit?.state==='hold'){const p=reach(e),g=fruit.grab;if(p){fruit.o.position.set(p.x,Math.max(.3,p.y),2);g.far=Math.max(g.far,Math.hypot(e.clientX-g.x,e.clientY-g.cy));g.log.push([performance.now(),p.y]);if(g.log.length>6)g.log.shift()}return}
+    if(fruit?.state==='hold'){const p=reach(e),g=fruit.grab;if(p){fruit.o.position.set(p.x,Math.max(.3,p.y),2);g.far=Math.max(g.far,Math.hypot(e.clientX-g.x,e.clientY-g.cy));g.log.push([performance.now(),p.y,p.x]);if(g.log.length>6)g.log.shift()}return}
     if(drag){const d=e.clientX-drag.x;drag.far=Math.max(drag.far,Math.abs(d));yaw=drag.yaw+d*.012}});
   const up=()=>{
     if(fruit?.state==='hold'){
       // A tap, an upward flick, or carrying it up to the dragon all count as a toss.
       const g=fruit.grab,a=g.log[0],b=g.log.at(-1),speed=a&&b&&b[0]>a[0]?(b[1]-a[1])/(b[0]-a[0])*1000:0;
-      if(g.far<8||speed>1.2||fruit.o.position.y-g.y>.5)toss();else fruit.state='wait';return;
+      if(g.far<8||speed>1.2||fruit.o.position.y-g.y>.5)toss(g.far<8?romp.x:fruit.o.position.x+(a&&b&&b[0]>a[0]?(b[2]-a[2])/(b[0]-a[0])*250:0));else fruit.state='wait';return;
     }
     if(drag&&drag.far<6)api.react('yes');drag=null;yaw=Math.atan2(Math.sin(yaw),Math.cos(yaw))};
   c.addEventListener('pointerup',up);c.addEventListener('pointercancel',()=>{drag=null;if(fruit?.state==='hold')fruit.state='wait'});
@@ -322,7 +343,7 @@ const api={
   show(s,a){now={...s};dress(now);fit();if(a)api.react(a)},
   transform(from,to,chars,done){
     if(still){api.show(to);done?.();return}
-    now={...from};dress(now);fit();act=null;yaw=0;
+    now={...from};settle();dress(now);fit();act=null;yaw=0;
     chars.forEach(letter);
     const warm=new T.Scene();warm.environment=scene.environment;warm.add(new T.Mesh(SPHERE,std('#fff',{side:T.DoubleSide})),sprite(beams(),'#fff'),sprite(star(),'#fff'),...chars.map(c=>sprite(letter(c),'#fff',false)));
     for(const o of warm.children)if(o.material.map)R.initTexture(o.material.map);
