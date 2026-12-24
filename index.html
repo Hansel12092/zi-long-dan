@@ -4,28 +4,29 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>字龍蛋</title>
-<meta name="claude:search" content="A Traditional Chinese character game for children in early primary school. Players hatch dragon eggs and evolve ten dragons by finding matching characters, finding characters that share a component, and spotting the odd one out. Animated 3D dragons on a realistic mountaintop at sunrise, with hatching effects, beside a board of cream character tiles. Also called: hatching dragons, 找字遊戲, creature collecting literacy game.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@700&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@500;800&display=swap">
+<meta name="claude:search" content="A Traditional Chinese character game for children in early primary school. Players hatch dragon eggs and evolve ten dragons by finding matching characters, finding characters that share a component, and spotting the odd one out. Animated 3D dragons on a realistic mountaintop at sunrise, with hatching effects, beside a board of cream character tiles in 標楷 style lettering. Finishing a page earns a fruit to toss to the dragon, and progress codes let players continue on another device. Also called: hatching dragons, 找字遊戲, creature collecting literacy game.">
 <style>
+/* 全字庫正楷體 (TW-Kai), cut down to the characters this page uses. After changing any text, run tools/make_font.py */
+@font-face{font-family:"ZiLong Kai";src:url(fonts/zilong-kai.woff2) format("woff2");font-weight:100 900;font-display:swap}
 :root{color-scheme:light;--night:#4a1f33;--deep:#35142a;--cream:#fff6e2;--ink:#2b1220;--jade:#0c8f78;--gold:#ffc93c;
-  --kai:"LXGW WenKai TC","BiauKai","DFKai-SB","Kaiti TC",serif}
+  --kai:"ZiLong Kai","BiauKai","DFKai-SB","標楷體","Kaiti TC",serif}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--night);color:var(--cream);font:500 17px/1.5 "Chiron GoRound TC","PingFang HK","Noto Sans TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+body{margin:0;background:var(--night);color:var(--cream);font:19px/1.45 var(--kai);-webkit-text-stroke:.25px;overflow-x:clip}
 button,select{font:inherit;color:inherit}
 button{border:0;cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:4px solid var(--gold);outline-offset:3px}
 h1,h2,p{margin:0}
-h1{font-size:34px;font-weight:800;line-height:1.05}
-h2{font-size:24px;font-weight:800;line-height:1.25}
+h1,h2,.big,.board,.ask b,.chips{-webkit-text-stroke:.6px}
+h1{font-size:38px;font-weight:800;line-height:1.05}
+h2{font-size:27px;font-weight:800;line-height:1.25}
 main{min-height:100%;display:grid;grid-template-rows:minmax(240px,36vh) auto}
 
 #scene{position:relative;overflow:hidden;color:var(--ink);background:#e9bdbb}
 #sky{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 78%}
 #scene header{position:absolute;z-index:2;top:16px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 #who{text-align:right;font-weight:800;line-height:1.3}
-#who span{display:block;font-weight:500;font-size:15px}
+#who span{display:block;font-weight:500;font-size:17px}
 #pet{position:absolute;left:50%;bottom:3%;height:82%;aspect-ratio:1;transform:translateX(-50%)}
 #pet svg{width:100%;height:100%;display:block;overflow:visible;transform-origin:50% 92%}
 #pet.idle svg{animation:breathe 3s ease-in-out infinite}
@@ -46,13 +47,13 @@ main{min-height:100%;display:grid;grid-template-rows:minmax(240px,36vh) auto}
 #panel{padding:20px 16px 28px;display:flex;flex-direction:column;gap:16px;width:100%;max-width:640px;margin:0 auto}
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .nest{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
-.nest button{background:var(--deep);border-radius:18px;padding:6px 2px 8px;font-size:14px;line-height:1.2;min-height:88px}
+.nest button{background:var(--deep);border-radius:18px;padding:6px 2px 8px;font-size:16px;line-height:1.2;min-height:88px}
 .nest img{width:100%;aspect-ratio:1;display:block}
 .nest svg{width:100%;height:auto;aspect-ratio:1;display:block}
 .nest [aria-pressed=true]{background:var(--cream);color:var(--ink);font-weight:800}
 .nest [disabled]{cursor:default;color:#d5b5bb}
 .nest [disabled] :is(svg,img){filter:brightness(0);opacity:.4}
-.big{background:var(--gold);color:var(--ink);font-weight:800;font-size:21px;border-radius:20px;padding:14px 24px;min-height:60px;box-shadow:0 5px 0 #c98a12;width:100%}
+.big{background:var(--gold);color:var(--ink);font-weight:800;font-size:24px;border-radius:20px;padding:14px 24px;min-height:60px;box-shadow:0 5px 0 #c98a12;width:100%}
 .big:active{transform:translateY(4px);box-shadow:0 1px 0 #c98a12}
 .soft{background:var(--deep);border-radius:14px;padding:8px 16px;min-height:44px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
@@ -60,7 +61,7 @@ main{min-height:100%;display:grid;grid-template-rows:minmax(240px,36vh) auto}
 .chips .ate{background:var(--jade);color:#fff}
 .ask{display:flex;align-items:center;gap:14px;min-height:84px}
 .ask b{flex:none;font:700 58px/84px var(--kai);width:84px;text-align:center;background:var(--gold);color:var(--ink);border-radius:20px;padding:0}
-.ask p{font-size:16px;color:#f3d9d6}
+.ask p{font-size:18px;color:#f3d9d6}
 .board{display:grid;gap:10px;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
 .board button{aspect-ratio:1/.86;border-radius:18px;background:var(--cream);color:var(--ink);font:700 clamp(34px,calc(26vw / var(--n) * 1.6),58px)/1 var(--kai);box-shadow:0 5px 0 #d9b98f;padding:0}
 .board .ok{background:var(--jade);color:#fff;box-shadow:none;transform:translateY(4px)}
@@ -73,7 +74,14 @@ details{border-top:2px solid #6d3a4d;padding-top:10px}
 summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
 details .row{margin-top:8px}
 select{background:var(--deep);border:0;border-radius:14px;min-height:44px;padding:0 14px;font-size:16px}
-@media(max-width:420px){h2{font-size:21px}}
+.code{font-size:clamp(25px,7.6vw,36px);letter-spacing:.04em;text-align:center;background:var(--cream);color:var(--ink);border-radius:18px;padding:14px 8px;user-select:all;white-space:nowrap;overflow-x:auto}
+.who{display:flex;flex-wrap:wrap;gap:8px}
+.who button{background:var(--deep);border-radius:14px;padding:8px 16px;min-height:48px}
+.who [aria-pressed=true]{background:var(--cream);color:var(--ink)}
+.field{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+input{font:20px/1.2 var(--kai);color:var(--ink);background:var(--cream);border:0;border-radius:14px;padding:0 14px;min-height:48px;width:100%}
+.fruit{font:84px/1.1 "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;text-align:center}
+@media(max-width:420px){h2{font-size:23px}}
 @media(min-width:680px){
   main{height:100%;grid-template:minmax(0,1fr)/minmax(0,1fr) minmax(0,1.08fr)}
   #scene{min-height:100vh}
@@ -118,7 +126,8 @@ const W=Object.fromEntries(('跑跑步 泡泡泡 飽吃飽 抱擁抱 炮大炮 �
  '坡山坡 波水波 破打破 被被子 披披風 疲疲倦 玻玻璃 菠菠菜 故故事 苦辛苦 湖湖水 姑姑姑 固堅固 枯枯葉 做做事 胡胡蘿蔔 居鄰居').split(' ').map(s=>[s[0],s.slice(1)]));
 const STAGE=['龍蛋','龍寶寶','小龍','大龍'];
 const MODE=['找相同的字','找相同的部件','找不相同的字'];
-const ROUNDS=5, KEY='zilongdan-v1';
+const ROUNDS=5, KEY='zilongdan-v1', ALL='zilongdan-players';
+const FRUITS=[['apple','蘋果','🍎'],['orange','橙','🍊'],['grapes','葡萄','🍇','串'],['peach','桃子','🍑'],['strawberry','草莓','🍓','顆'],['melon','西瓜','🍉']];
 
 /* ---------- State ---------- */
 const $=s=>document.querySelector(s);
@@ -129,7 +138,39 @@ let R=null,timer=0,wipe=false,ac=null;
 const D=f=>S.d[f.c]??={stage:0,prog:0,shiny:false};
 const cur=()=>F[S.sel];
 const open=()=>S.all?F.length:Math.min(F.length,3+F.filter(f=>D(f).stage>0).length);
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+/* The current player is saved after every find. ALL keeps every player on this device, so classmates can share a tablet. */
+let kids={};
+const save=()=>{kids[S.id]=S;try{localStorage.setItem(KEY,JSON.stringify(S));localStorage.setItem(ALL,JSON.stringify(kids))}catch{}};
+const newId=()=>'p'+Date.now().toString(36)+Math.floor(Math.random()*1e4).toString(36);
+const newName=()=>{let n=1;while(Object.values(kids).some(k=>k.name==='玩家 '+n))n++;return'玩家 '+n};
+const esc=t=>String(t).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+
+/* ---------- Progress codes ----------
+   Twelve letters and digits hold all ten dragons, so progress can move to any device without an account.
+   Each dragon is one of 25 states; a 12-bit check catches typing mistakes. I, L, O and U are never used. */
+const ABC='0123456789ABCDEFGHJKMNPQRSTVWXYZ',MASK=0x5A3C96E1D2B7n;
+const check=v=>{let h=2166136261;for(const c of v.toString(36))h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;return BigInt((h^h>>>12)&4095)};
+function toCode(s){
+  let v=s.all?1n:0n;
+  for(const f of F){const d=s.d[f.c]||{stage:0,prog:0};v=v*25n+BigInt((d.shiny?4:d.stage)*5+Math.min(4,d.prog))}
+  v=(v^MASK)<<12n|check(v);
+  let o='';for(let i=0;i<12;i++){o=ABC[Number(v&31n)]+o;v>>=5n}
+  return o.match(/.{4}/g).join('-');
+}
+function fromCode(text){
+  const t=text.toUpperCase().replace(/[^0-9A-Z]/g,'').replace(/O/g,'0').replace(/[IL]/g,'1');
+  if(t.length!==12||[...t].some(c=>!ABC.includes(c)))return null;
+  let v=0n;for(const c of t)v=v<<5n|BigInt(ABC.indexOf(c));
+  const sum=v&4095n;v=(v>>12n)^MASK;
+  if(check(v)!==sum)return null;
+  const d={},ate={};
+  for(const f of[...F].reverse()){
+    const x=Number(v%25n),st=Math.floor(x/5);v/=25n;
+    d[f.c]={stage:Math.min(3,st),prog:x%5,shiny:st===4};
+    [...f.core].slice(0,st?9:x%5).forEach(c=>ate[c]=1);
+  }
+  return v>1n?null:{d,ate,all:v===1n,sel:0};
+}
 
 /* ---------- Sound ---------- */
 function tone(...notes){
@@ -244,21 +285,71 @@ function goal(d){
   return d.shiny?['再玩一次','三種遊戲輪流玩']:['挑戰閃閃大龍','連續 5 題一次做對，大龍就會閃閃發光'];
 }
 function nest(){
-  clearTimeout(timer);R=null;wipe=false;
+  clearTimeout(timer);R=null;wipe=false;if(solid)Dragon3D.fruit?.(null);
   const f=cur(),d=D(f),n=open(),[go,why]=goal(d);
   const grown=F.filter(f=>D(f).stage===3).length;
   $('#panel').innerHTML=`<div class="row"><h2>選一條龍</h2><p>大龍 ${grown} / ${F.length}</p></div>
   <div class="nest">${F.map((g,i)=>`<button data-i="${i}" aria-pressed="${i===S.sel}" ${i<n?'':'disabled'}>${art(g)}${i<n?g.n:'未發現'}</button>`).join('')}</div>
   ${n<F.length?'<p>每孵出一條龍，就會發現一顆新龍蛋。</p>':''}
   <button class="big" id="go">${go}</button><p>${why}</p>
+  <button class="soft" id="mine">${esc(S.name)}的進度（下課前儲存）</button>
   <div><p style="margin-bottom:8px">${f.n}愛吃的字（按一下聽讀音）</p><div class="chips">${[...f.core].map(c=>`<button data-c="${c}" class="${S.ate[c]?'ate':''}" aria-label="${c}，${W[c]}">${c}</button>`).join('')}</div><p id="word" aria-live="polite" style="min-height:1.5em;margin-top:6px"></p></div>
   <details><summary>家長和老師設定</summary>
     <div class="row"><label for="voice">讀音</label><select id="voice"><option value="zh-HK">廣東話</option><option value="zh-CN">普通話</option><option value="off">靜音</option></select></div>
     <div class="row"><span>打開全部龍蛋</span><button class="soft" id="all">${S.all?'已打開':'打開'}</button></div>
-    <div class="row"><span>清除所有進度</span><button class="soft" id="wipe">清除</button></div></details>`;
+    <div class="row"><span>清除${esc(S.name)}的進度</span><button class="soft" id="wipe">清除</button></div></details>`;
   $('#voice').value=S.voice;
   pet();
 }
+/* ---------- Saving progress ---------- */
+function mine(note=''){
+  R=null;save();
+  const link=window===window.top&&location.protocol.startsWith('http');
+  $('#panel').innerHTML=`<div class="row"><h2>${esc(S.name)}的進度</h2><button class="soft" id="back">回龍巢</button></div>
+  <p>這部裝置已自動儲存。想在另一部裝置繼續玩，請抄下這個進度碼：</p>
+  <div class="code" id="code">${toCode(S)}</div>
+  <div class="row"><button class="soft" id="copy">複製進度碼</button>${link?'<button class="soft" id="link">複製進度連結</button>':''}</div>
+  <p id="note" role="status" style="min-height:1.45em">${note}</p>
+  <h2>繼續上一課</h2>
+  <form class="field" id="load"><input id="typed" aria-label="輸入進度碼" placeholder="輸入進度碼" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20"><button class="soft">載入</button></form>
+  <h2>誰在玩？</h2>
+  <div class="who">${Object.values(kids).map(k=>`<button data-kid="${esc(k.id)}" aria-pressed="${k.id===S.id}">${esc(k.name)}</button>`).join('')}<button id="kid">加新玩家</button></div>
+  <form class="field" id="rename"><input id="name" aria-label="玩家名字" value="${esc(S.name)}" maxlength="12" autocomplete="off"><button class="soft">改名</button></form>`;
+}
+function become(s){S={...S,...s};if(!(S.sel<open()))S.sel=0;save();pet()}
+function newKid(from){become({id:newId(),name:newName(),sel:0,all:false,d:{},ate:{},...from})}
+async function copy(text,done){
+  try{await navigator.clipboard.writeText(text);$('#note').textContent=done}
+  catch{getSelection().selectAllChildren($('#code'));$('#note').textContent='請長按進度碼來複製'}
+}
+// A progress link ends in #code. Ask first, and add a player instead of replacing anyone.
+function fromLink(){
+  const s=fromCode(location.hash.slice(1));if(!s)return false;
+  try{history.replaceState(null,'',location.pathname+location.search)}catch{}
+  const same=Object.values(kids).find(k=>toCode(k)===toCode(s));
+  if(same){become(same);nest();return true}
+  R=null;clearTimeout(timer);const n=F.filter(f=>s.d[f.c].stage>0).length;
+  $('#panel').innerHTML=`<h2 style="font-size:32px">歡迎回來！</h2><p>找到一個進度：已孵出 ${n} 條龍。</p><button class="big" id="yes">繼續這個進度</button><button class="soft" id="back">不用了</button>`;
+  $('#yes').onclick=()=>{newKid(s);nest()};
+  return true;
+}
+
+/* ---------- Feeding ---------- */
+function feed(next){
+  R=null;const f=cur(),[kind,word,pic,unit='個']=pick(FRUITS),eggy=$('#who span').textContent===STAGE[0],who=eggy?'龍蛋':f.n;
+  $('#panel').innerHTML=`<div class="fruit" aria-hidden="true">${pic}</div><h2 style="font-size:32px;text-align:center" role="status">你得到一${unit}${word}！</h2>
+  <p style="text-align:center">把${word}向上拋，給${who}吃。</p><button class="big" id="toss">拋給${who}</button>`;
+  say(word);tone(659,880);
+  const eaten=()=>{
+    crunch(0,.09,1500,.6);crunch(.16,.09,1300,.5);crunch(.32,.1,1100,.4);setTimeout(()=>tone(784,988,1175),350);
+    $('#panel').innerHTML=`<div class="fruit" aria-hidden="true">😊</div><h2 style="font-size:32px;text-align:center" role="status">${who}吃得很開心！</h2><p style="text-align:center">謝謝你的${word}！</p>`;
+    timer=setTimeout(next,2100);
+  };
+  const real=solid&&Dragon3D.fruit; // false with the drawings, or with an older cached dragon3d.js
+  if(real)Dragon3D.fruit(kind,eaten);
+  $('#toss').onclick=()=>{if($('#toss').disabled)return;$('#toss').disabled=true;if(real)Dragon3D.toss();else{react('yes');eaten()}};
+}
+
 /* ---------- Rounds ---------- */
 function makeRound(){
   const f=cur(),d=D(f),r=d.prog,m=d.stage<3?d.stage:Math.floor(Math.random()*3);
@@ -313,7 +404,8 @@ function tap(b){
   save();
   document.querySelectorAll('.bar i').forEach((el,i)=>el.classList.toggle('on',up||i<d.prog));
   if(!up&&!d.stage)setTimeout(()=>R&&pet(),600);
-  timer=setTimeout(()=>up?evolve(old,open()>before):play(),R.m===2?2400:1500);
+  const found=open()>before;
+  timer=setTimeout(()=>feed(()=>up?evolve(old,found):play()),R.m===2?2200:1300);
 }
 function evolve(old,found){
   const f=cur(),d=D(f),to=spec(f);R=null;
@@ -321,7 +413,7 @@ function evolve(old,found){
     label();tone(523,659,784,1047,1319);say(f.n);
     const head=old===0?`${f.n}孵出來了！`:old===3?`${f.n}閃閃發光！`:`${f.n}變成${STAGE[d.stage]}了！`;
     $('#panel').innerHTML=`<h2 style="font-size:32px" role="status">${head}</h2>${found?'<p>你還在龍巢發現了一顆新龍蛋。</p>':''}
-    <p>${goal(d)[1]}。</p><button class="big" id="go">${goal(d)[0]}</button><button class="soft" id="back">回龍巢</button>`;
+    <p>${goal(d)[1]}。</p><button class="big" id="go">${goal(d)[0]}</button><button class="soft" id="mine">下課了，儲存進度</button><button class="soft" id="back">回龍巢</button>`;
     $('#go').focus({preventScroll:true});
   };
   if(!solid){pet('grow');const y=$('#rays');y.className='';void y.offsetWidth;y.className='on';return reveal()}
@@ -338,6 +430,11 @@ $('#panel').addEventListener('click',e=>{
   if(b.dataset.c){sayChar(b.dataset.c);$('#word').textContent=`${b.dataset.c}：${W[b.dataset.c]}`;return}
   if(b.id==='go')play();
   if(b.id==='back')nest();
+  if(b.id==='mine')mine();
+  if(b.id==='copy')copy(toCode(S),'已複製進度碼！');
+  if(b.id==='link')copy(location.origin+location.pathname+'#'+toCode(S),'已複製連結！下次打開就能繼續。');
+  if(b.id==='kid'){newKid();mine('你好！可以在下面改名。')}
+  if(b.dataset.kid&&b.dataset.kid!==S.id){become(kids[b.dataset.kid]);mine(`你好，${esc(S.name)}！`)}
   if(b.id==='all'){S.all=!S.all;if(S.sel>=open())S.sel=0;save();nest();$('details').open=true}
   if(b.id==='wipe'){
     if(!wipe){wipe=true;b.textContent='再按一次清除';return}
@@ -346,11 +443,26 @@ $('#panel').addEventListener('click',e=>{
 });
 $('#panel').addEventListener('change',e=>{if(e.target.id==='voice'){S.voice=e.target.value;save();say('你好')}});
 
+$('#panel').addEventListener('submit',e=>{
+  e.preventDefault();
+  if(e.target.id==='rename'){S.name=$('#name').value.trim()||S.name;mine('已改名！')}
+  if(e.target.id==='load'){
+    const s=fromCode($('#typed').value);
+    if(!s){$('#note').textContent='這個進度碼不對，請再看清楚。';tone(196);$('#note').scrollIntoView({block:'nearest'});return}
+    const same=Object.values(kids).find(k=>toCode(k)===toCode(s));
+    if(same)become(same);else newKid(s);
+    tone(523,659,784);mine(same?`歡迎回來，${esc(S.name)}！`:'進度已載入！可以在下面改名。');
+  }
+});
+window.addEventListener('hashchange',fromLink);
+
 function start(live){
   let kept=null;try{kept=JSON.parse(localStorage.getItem(KEY))}catch{}
   S={...S,...(live?.S||kept||{})};
+  try{kids=JSON.parse(localStorage.getItem(ALL))||{}}catch{}
+  if(!S.id){S.id=newId();S.name=newName()} // saves made before there were players
   if(!(S.sel<open()))S.sel=0;
-  nest();
+  save();nest();fromLink();
 }
 window.claude?.hot?.snapshot(()=>({S}));
 async function go3d(){
@@ -359,7 +471,7 @@ async function go3d(){
     solid=true;$('#scene').classList.add('solid');
     const redraw=()=>$('#go')&&$('.nest')&&!$('details').open?nest():pet();
     redraw();
-    await document.fonts.load('700 90px "LXGW WenKai TC"',F.map(f=>f.c).join(''));
+    await document.fonts.load('90px "ZiLong Kai"','字');
     Dragon3D.repaint();redraw();
   }catch(e){console.warn('3D dragons unavailable, using drawings',e)}
 }

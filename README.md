@@ -24,8 +24,19 @@ Then go to http://localhost:8765.
 - `index.html`: the game, its styles, and the word lists (the `F` and `W` tables at the top of the script)
 - `dragon3d.js`: the 3D scene. Without WebGL the game uses its built-in drawings instead.
 - `models/`: dragon models
+- `fonts/`: 楷書 lettering
 - `vendor/`: three.js r147 and its GLTF loader
 
-Progress is saved in the browser. Characters are read aloud only if the device has a Cantonese or Mandarin voice.
+After every page the player earns a fruit to toss to the dragon.
+
+## Saving progress
+
+- Progress is saved automatically in the browser, separately for each player on the device.
+- The progress button in the nest (玩家的進度) shows a 12-character progress code. Type it on any device to carry on. The code holds each dragon's growth, not the player's name.
+
+## Changing the text
+
+The lettering file only contains characters the game uses. After adding new ones, run `python3 tools/make_font.py path/to/TW-Kai.ttf`.
+ Characters are read aloud only if the device has a Cantonese or Mandarin voice.
 
 See [CREDITS.md](CREDITS.md) for model, library and font licences.

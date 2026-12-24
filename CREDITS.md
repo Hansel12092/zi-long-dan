@@ -12,4 +12,7 @@ Licence: CC0 1.0. Used for `images/dawn.jpg` (one view, brightened) and `models/
 
 **three.js r147** (`vendor/`): MIT, see `vendor/THREE-LICENSE.txt`
 
-**Fonts**, loaded from Google Fonts: LXGW WenKai TC, Chiron GoRound TC (SIL Open Font Licence)
+**Lettering**: 全字庫正楷體 (TW-Kai) version 98.1, from the CNS11643 全字庫 of the Taiwan government
+https://data.gov.tw/dataset/5961
+Licence: 政府資料開放授權條款 第1版 (Open Government Data License, version 1.0), https://data.gov.tw/license
+Changes: cut down to the characters in this game and renamed "ZiLong Kai" (`fonts/zilong-kai.woff2`).

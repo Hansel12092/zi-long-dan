@@ -2,9 +2,12 @@
    Dragon3D.show(spec, reaction)  draws the big dragon
    Dragon3D.react('yes'|'no')     plays a reaction
    Dragon3D.transform(from, to, chars, done)  hatches or evolves with effects; done() runs at the burst
+   Dragon3D.fruit(kind, eaten)    puts a fruit in the scene to toss; eaten() runs when the dragon eats it
+   Dragon3D.toss()                throws it without dragging
    Dragon3D.thumb(spec)           returns a small picture for the nest
    spec = {c: component, k: [main, dark, light], t: topper, stage: 0-3, prog, shiny} */
 {
+const KAI='"ZiLong Kai","BiauKai","DFKai-SB","Kaiti TC",serif';
 const T=window.THREE,INK='#2b1220',GOLD=['#ffc62e','#d8940f','#fff3bd'];
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const SIZE=[1,.78,.92,1.02],WIDE=[3.7,4,4.7,5.4]; // world width that must fit on screen, per stage
@@ -16,11 +19,11 @@ const ball=(c,x,y,z,sx,sy=sx,sz=sx,o)=>{const m=new T.Mesh(SPHERE,std(c,o));m.po
 const cone=(c,x,y,z,r,h,rz=0)=>{const m=new T.Mesh(new T.ConeGeometry(r,h,14),std(c));m.position.set(x,y,z);m.rotation.z=rz;return m};
 const box=(c,x,y,z,a,b,d)=>{const m=new T.Mesh(new T.BoxGeometry(a,b,d),std(c));m.position.set(x,y,z);return m};
 const rod=(c,x,y,z,r,h,rz=0,rx=0)=>{const m=new T.Mesh(new T.CylinderGeometry(r,r,h,10),std(c));m.position.set(x,y,z);m.rotation.set(rx,0,rz);return m};
-let SPHERE,R,scene,cam,stage,host,ro,rigs={},tex={},pics={},now=null,act=null,actT=0,yaw=0,drag=null,last=0,fx=[],fxg,morph=null,jolt=0,sharp=2,pace=16,seen=0;
+let SPHERE,R,scene,cam,stage,host,ro,rigs={},tex={},pics={},now=null,act=null,actT=0,yaw=0,drag=null,last=0,fx=[],fxg,morph=null,jolt=0,sharp=2,pace=16,seen=0,fruit=null,happyTo=0;
 
 /* ---------- Painted textures ---------- */
 function canvas(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'));const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;t.anisotropy=4;return t}
-const glyph=(g,c,x,y,s)=>{g.fillStyle=INK;g.textAlign='center';g.textBaseline='middle';g.font=`700 ${s}px "LXGW WenKai TC","BiauKai","Kaiti TC",serif`;g.fillText(c,x,y)};
+const glyph=(g,c,x,y,s)=>{g.fillStyle=INK;g.textAlign='center';g.textBaseline='middle';g.font=`${s}px ${KAI}`;g.fillText(c,x,y);g.lineJoin='round';g.strokeStyle=INK;g.lineWidth=s*.022;g.strokeText(c,x,y)};
 // The models read their colours from columns 0-4 of a 32px palette: pupils, eyes, body, membrane, horns.
 const skin=k=>tex['s'+k]??=(()=>{const t=canvas(32,32,g=>['#ffffff','#ffffff',k[0],k[2],'#fff0cf'].forEach((c,i)=>{g.fillStyle=c;g.fillRect(i,0,1,32)}));t.flipY=false;t.magFilter=t.minFilter=T.NearestFilter;t.generateMipmaps=false;return t})();
 const eggSkin=(s,k)=>tex['e'+s.c+s.prog+k]??=canvas(1024,512,g=>{
@@ -49,7 +52,7 @@ function makeEgg(){
     o.updateMatrix();twigs.setMatrixAt(i,o.matrix);twigs.setColorAt(i,br[i%br.length]);
   }
   twigs.frustumCulled=false;nest.add(twigs);
-  g.add(nest);g.userData.nest=nest;return g;
+  const joy=eggSmile();g.add(nest,joy);g.userData.nest=nest;g.userData.joy=joy;return g;
 }
 function makeShell(){
   const geo=lathe(1.62,14),p=geo.attributes.position,n=15;
@@ -85,17 +88,69 @@ async function makeRig(src,chestY){
   const eyes=new T.Group();
   for(const x of[-1,1])eyes.add(ball(INK,x*.37,2.32,.455,.105,.135,.09,{roughness:.2}),ball('#fff',x*.37-.035,2.375,.54,.035,.035,.02,{emissive:'#fff',emissiveIntensity:.6}));
   root.add(tag,hat,eyes);root.updateMatrixWorld(true);bones.Torso.attach(tag);bones.Head.attach(hat);bones.Head.attach(eyes);
+  const joy=smile();root.add(joy);root.updateMatrixWorld(true);bones.Head.attach(joy);
   const rest=Object.fromEntries(['Head','Wing1L','Wing1R'].map(b=>[b,bones[b].scale.clone()]));
   const holder=new T.Group();holder.add(root);
-  return{holder,root,mesh,mixer,clips,bones,rest,tag,face,hat};
+  return{holder,root,mesh,mixer,clips,bones,rest,tag,face,hat,eyes,joy};
 }
+
+/* ---------- Happy faces ---------- */
+const arc=(x,y,z,q,flip)=>{const m=new T.Mesh(new T.TorusGeometry(q,q*.24,8,24,Math.PI),std(INK,{roughness:.3}));m.position.set(x,y,z);if(flip)m.rotation.z=Math.PI;return m};
+const blush=(x,y,z)=>ball('#ff7f86',x,y,z,.1,.06,.04);
+// Closed, smiling eyes: a lid in the body colour over each eye, with a curve on top.
+function smile(){
+  const g=new T.Group(),lid=std('#fff');g.userData.lid=lid;
+  for(const x of[-1,1]){const l=new T.Mesh(SPHERE,lid);l.position.set(x*.36,2.32,.35);l.scale.setScalar(.225);g.add(l,arc(x*.38,2.28,.565,.115),blush(x*.47,2.09,.5))}
+  g.visible=false;return g;
+}
+function eggSmile(){const g=new T.Group();g.add(arc(-.27,2.02,.82,.1),arc(.27,2.02,.82,.1),arc(0,1.93,.9,.12,true),blush(-.45,1.87,.77),blush(.45,1.87,.77));g.visible=false;return g}
+
+/* ---------- Fruit ---------- */
+const stem=(y,x=0)=>rod('#6b4526',x,y,0,.02,.16),leafy=(x,y)=>{const m=ball('#5fae3a',x,y,0,.12,.05,.07);m.rotation.z=.5;return m};
+const shine={roughness:.25};
+const FRUIT={
+ apple:()=>[ball('#e0322b',-.07,0,0,.24,.26,.25,shine),ball('#e0322b',.07,0,0,.24,.26,.25,shine),stem(.3),leafy(.12,.33)],
+ orange:()=>[ball('#ff9420',0,0,0,.28,.27,.28,{roughness:.55}),stem(.27),leafy(.11,.29)],
+ grapes:()=>[[-.18,.12],[0,.14],[.18,.12],[-.1,-.03],[.1,-.03],[0,-.18]].flatMap(([x,y],i)=>[ball('#7b3fb0',x,y,i%2?.07:0,.12,.12,.12,shine),ball('#8f52c4',x*.8,y+.02,-.1,.11,.11,.11,shine)]).concat(stem(.3),leafy(.12,.3)),
+ peach:()=>[ball('#ff9d8a',-.06,0,0,.24,.26,.24),ball('#ffb79a',.07,0,.01,.23,.26,.24),stem(.28),leafy(.12,.29),leafy(-.1,.27)],
+ strawberry:()=>[...(()=>{const m=cone('#e8283c',0,-.1,0,.25,.44);m.rotation.z=Math.PI;return[m,ball('#e8283c',0,.1,0,.255,.15,.255)]})(),...[0,1,2,3,4].map(i=>{const a=i*1.257,m=ball('#4f9d3a',Math.sin(a)*.12,.24,Math.cos(a)*.12,.1,.03,.06);m.rotation.y=a;return m}),...[0,1,2,3,4,5,6,7,8,9,10,11,12,13].map(i=>{const y=.06-(i%3)*.11,a=i*2.4,q=.25*(y+.32)/.44;return ball('#ffe27a',Math.sin(a)*q,y,Math.cos(a)*q,.016,.026,.016)})],
+ melon:()=>[ball('#2f8b3d',0,0,0,.3,.28,.3,shine),...[-2,-1,0,1,2].map(i=>{const m=new T.Mesh(new T.TorusGeometry(.297,.018,6,30),std('#17562a'));m.rotation.y=i*.63;m.scale.y=.94;return m}),stem(.3)]
+};
+const mouth=()=>[new T.Vector3(0,1.55,.95),new T.Vector3(0,1.5,.85),new T.Vector3(0,1.2,.95),new T.Vector3(0,2,.98)][now.stage];
+const emoji=c=>FX['m'+c]??=canvas(128,128,g=>{g.font='92px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(c,64,70)});
+const upArrow=()=>FX.up??=canvas(128,128,g=>{g.lineWidth=17;g.lineCap=g.lineJoin='round';for(const c of['#7a2b12','#fff3c4']){g.strokeStyle=c;g.beginPath();g.moveTo(28,74);g.lineTo(64,36);g.lineTo(100,74);g.moveTo(64,40);g.lineTo(64,104);g.stroke();g.lineWidth=9}});
+function putFruit(kind,eaten){
+  clearFruit();if(!kind)return;
+  const o=new T.Group(),a=sprite(upArrow(),'#fff',false);o.add(...FRUIT[kind]());o.scale.setScalar(1.35);fxg.add(o,a);
+  const half=Math.tan(cam.fov*Math.PI/360)*(cam.position.z-2)*cam.aspect;
+  fruit={o,a,eaten,home:new T.Vector3(Math.min(1.35,half*.62),.62,2),state:'wait',t0:performance.now()};o.position.copy(fruit.home);
+  R.domElement.style.touchAction='none'; // so an upward flick throws instead of scrolling the page
+}
+function clearFruit(){if(!fruit)return;fxg.remove(fruit.o,fruit.a);fruit.o.traverse(m=>{if(m.isMesh){m.material.dispose();if(m.geometry!==SPHERE)m.geometry.dispose()}});fruit.a.material.dispose();fruit=null;R.domElement.style.touchAction=''}
+function toss(){if(!fruit||fruit.state==='fly')return;fruit.state='fly';fruit.from=fruit.o.position.clone();fruit.t0=performance.now();fruit.a.visible=false;setTimeout(eat,still?150:620)}
+function eat(){
+  if(!fruit)return;const{eaten}=fruit,m=mouth();clearFruit();yaw=0;
+  happyTo=performance.now()+2300;act='yes';actT=performance.now();clip('Yes');
+  if(!still)for(let i=0;i<10;i++)add(sprite(soft(),['#ffd9a0','#ff9d8a','#fff0c0'][i%3],false),{x:m.x,y:m.y,z:m.z+.3,v:[rnd(-1.6,1.6),rnd(.4,2.2),rnd(.2,.8)],g:-6,life:.7,size:.14});
+  add(sprite(emoji('😊'),'#fff',false),{x:.95,y:m.y+1,z:1.2,v:[0,.2,0],life:2.3,size:.75,grow:.25,wait:.15});
+  for(let i=0;i<(still?4:13);i++){const x=rnd(-1.15,1.15);add(sprite(emoji('❤️'),'#fff',false),{x,y:m.y+rnd(-.2,.5),z:1.25,v:[x*.35+rnd(-.2,.2),rnd(.8,1.5),0],life:rnd(1.5,2.3),size:rnd(.26,.5),grow:.3,wait:still?0:i*.07})}
+  eaten?.();
+}
+function moveFruit(t){
+  if(!fruit)return;const{o,a,home,state}=fruit;
+  if(state==='wait'){if(!still)o.position.lerp(new T.Vector3(home.x,home.y+Math.sin(t/260)*.07,home.z),.2);o.rotation.y=still?0:t/900;a.visible=true;a.position.set(o.position.x,o.position.y+.72+(still?0:(t/900%1)*.24),home.z);a.scale.setScalar(.42)}
+  else if(state==='hold')a.visible=false;
+  else{const p=Math.min(1,(t-fruit.t0)/600),m=mouth();o.position.lerpVectors(fruit.from,m,p);o.position.y+=Math.sin(p*Math.PI)*.9;o.rotation.x=p*9;o.scale.setScalar(1.35*(p>.8?Math.max(.05,(1-p)*5):1))}
+}
+const ground2=new T.Plane(new T.Vector3(0,0,1),-2),aimer=new T.Raycaster();
+function reach(e){const b=R.domElement.getBoundingClientRect();aimer.setFromCamera({x:(e.clientX-b.left)/b.width*2-1,y:1-(e.clientY-b.top)/b.height*2},cam);return aimer.ray.intersectPlane(ground2,new T.Vector3())}
 
 /* ---------- Effects ---------- */
 const FX={};
 const soft=()=>FX.soft??=canvas(128,128,g=>{const a=g.createRadialGradient(64,64,0,64,64,64);a.addColorStop(0,'#fff');a.addColorStop(.3,'rgba(255,255,255,.65)');a.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=a;g.fillRect(0,0,128,128)});
 const star=()=>FX.star??=canvas(128,128,g=>{g.fillStyle='#fff';g.shadowColor='#fff';g.shadowBlur=14;g.beginPath();for(let i=0;i<8;i++){const a=i*Math.PI/4,q=i%2?9:50;g.lineTo(64+Math.sin(a)*q,64-Math.cos(a)*q)}g.fill()});
 const beams=()=>FX.beams??=canvas(512,512,g=>{const a=g.createRadialGradient(256,256,20,256,256,256);a.addColorStop(0,'rgba(255,240,190,.95)');a.addColorStop(1,'rgba(255,220,150,0)');g.fillStyle=a;for(let i=0;i<14;i++){const b=i*Math.PI/7,w=i%2?.06:.12;g.beginPath();g.moveTo(256,256);g.arc(256,256,256,b-w,b+w);g.fill()}});
-const letter=c=>FX['g'+c]??=canvas(160,160,g=>{g.font='700 120px "LXGW WenKai TC","BiauKai","Kaiti TC",serif';g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=20;g.strokeStyle='#7a2b12';g.strokeText(c,80,86);g.fillStyle='#fff3c4';g.fillText(c,80,86)});
+const letter=c=>FX['g'+c]??=canvas(160,160,g=>{g.font=`120px ${KAI}`;g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=20;g.strokeStyle='#7a2b12';g.strokeText(c,80,86);g.fillStyle='#fff3c4';g.fillText(c,80,86)});
 const rnd=(a,b)=>a+Math.random()*(b-a);
 // Every effect is one moving object: v = velocity, g = gravity, grow = size change over its life.
 function add(o,{x=0,y=1.4,z=0,v=[0,0,0],g=0,life=1,size=1,grow=0,spin=0,bounce=false,fade=true,wait=0}){
@@ -150,6 +205,7 @@ function dress(s){
   const r=rigs[s.stage===3?'adult':'young'],baby=s.stage===1,m=r.mesh.material;
   m.map=skin(k);m.metalness=s.shiny?.25:0;m.roughness=s.shiny?.28:.55;m.needsUpdate=true;
   r.face.material.map=badge(s);r.face.material.needsUpdate=true;r.tag.visible=!baby;
+  r.joy.userData.lid.color.set(k[0]);
   r.hat.clear();r.hat.add(...TOPPER[s.t]());
   r.root.position.y=baby?-.24:s.stage===2?-.7:.05;r.root.position.z=baby?-.12:0;r.baby=baby;
   stage.add(r.holder);
@@ -183,6 +239,9 @@ function draw(t){
   if(now&&!document.hidden)paint(t,dt);
 }
 function paint(t,dt){
+  const joy=t<happyTo&&!morph,rig=now.stage?rigs[now.stage===3?'adult':'young']:null;
+  if(rig){rig.joy.visible=joy;rig.eyes.visible=!joy}else rigs.egg.userData.joy.visible=joy;
+  moveFruit(t);
   pose(now,still?0:dt);
   if(!drag)yaw*=.94;
   let y=0,rz=0,sc=SIZE[now.stage],turn=0;step(dt);
@@ -211,6 +270,7 @@ function paint(t,dt){
 function thumb(s){
   const key=[s.c,s.stage,s.stage?'':s.prog,s.shiny,s.k].join();
   if(pics[key])return pics[key];
+  for(const g of['young','adult']){rigs[g].joy.visible=false;rigs[g].eyes.visible=true}rigs.egg.userData.joy.visible=false;
   const keep=now,sh=scene.userData.shadow;
   dress(s);if(s.stage)pose(s,0);
   stage.position.y=0;stage.rotation.set(0,s.stage?.25:0,0);stage.scale.setScalar([1.35,1.02,1.1,.95][s.stage]);sh.visible=fxg.visible=halo.visible=false;
@@ -240,14 +300,25 @@ async function start(el){
   const c=R.domElement;c.id='gl';c.setAttribute('aria-hidden','true');host.append(c);fit();
   ro=new ResizeObserver(fit);ro.observe(host);
   // Drag to turn the dragon, tap to say hello.
-  c.addEventListener('pointerdown',e=>{drag={x:e.clientX,yaw,far:0};c.setPointerCapture(e.pointerId)});
-  c.addEventListener('pointermove',e=>{if(drag){const d=e.clientX-drag.x;drag.far=Math.max(drag.far,Math.abs(d));yaw=drag.yaw+d*.012}});
-  const up=()=>{if(drag&&drag.far<6)api.react('yes');drag=null;yaw=Math.atan2(Math.sin(yaw),Math.cos(yaw))};
-  c.addEventListener('pointerup',up);c.addEventListener('pointercancel',()=>drag=null);
+  c.addEventListener('pointerdown',e=>{
+    if(fruit&&fruit.state==='wait'){const p=reach(e);if(p&&p.distanceTo(fruit.o.position)<.75){fruit.state='hold';fruit.grab={y:p.y,x:e.clientX,cy:e.clientY,far:0,log:[]};c.setPointerCapture(e.pointerId);return}}
+    drag={x:e.clientX,yaw,far:0};c.setPointerCapture(e.pointerId)});
+  c.addEventListener('pointermove',e=>{
+    if(fruit?.state==='hold'){const p=reach(e),g=fruit.grab;if(p){fruit.o.position.set(p.x,Math.max(.3,p.y),2);g.far=Math.max(g.far,Math.hypot(e.clientX-g.x,e.clientY-g.cy));g.log.push([performance.now(),p.y]);if(g.log.length>6)g.log.shift()}return}
+    if(drag){const d=e.clientX-drag.x;drag.far=Math.max(drag.far,Math.abs(d));yaw=drag.yaw+d*.012}});
+  const up=()=>{
+    if(fruit?.state==='hold'){
+      // A tap, an upward flick, or carrying it up to the dragon all count as a toss.
+      const g=fruit.grab,a=g.log[0],b=g.log.at(-1),speed=a&&b&&b[0]>a[0]?(b[1]-a[1])/(b[0]-a[0])*1000:0;
+      if(g.far<8||speed>1.2||fruit.o.position.y-g.y>.5)toss();else fruit.state='wait';return;
+    }
+    if(drag&&drag.far<6)api.react('yes');drag=null;yaw=Math.atan2(Math.sin(yaw),Math.cos(yaw))};
+  c.addEventListener('pointerup',up);c.addEventListener('pointercancel',()=>{drag=null;if(fruit?.state==='hold')fruit.state='wait'});
   requestAnimationFrame(draw);
 }
 const api={
-  start,thumb,
+  start,thumb,toss,
+  fruit:putFruit,
   show(s,a){now={...s};dress(now);fit();if(a)api.react(a)},
   transform(from,to,chars,done){
     if(still){api.show(to);done?.();return}
