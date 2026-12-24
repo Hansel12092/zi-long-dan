@@ -2,6 +2,8 @@
 Needs: pip install fonttools brotli
 Run:   python3 tools/make_font.py path/to/TW-Kai.ttf
 """
+import hashlib
+import re
 import sys
 from pathlib import Path
 from fontTools import subset
@@ -24,3 +26,8 @@ out = root / "fonts" / "zilong-kai.woff2"
 out.parent.mkdir(exist_ok=True)
 subset.save_font(font, str(out), opts)
 print(len(want & have), "characters,", out.stat().st_size, "bytes")
+
+# Give the font a new address whenever it changes, so browsers never show an old copy with characters missing.
+page = root / "index.html"
+tag = hashlib.sha256(out.read_bytes()).hexdigest()[:8]
+page.write_text(re.sub(r"(zilong-kai\.woff2\?v=)\w+", r"\g<1>" + tag, page.read_text(encoding="utf-8")), encoding="utf-8")

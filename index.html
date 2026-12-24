@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>字龍蛋</title>
-<meta name="claude:search" content="A Traditional Chinese character game for children in early primary school. Players hatch dragon eggs and evolve ten dragons by finding matching characters, finding characters that share a component, and spotting the odd one out. Animated 3D dragons on a realistic mountaintop at sunrise, with hatching effects, beside a board of cream character tiles in 標楷 style lettering. Finishing a page earns a fruit to toss to the dragon, and progress codes let players continue on another device. Also called: hatching dragons, 找字遊戲, creature collecting literacy game.">
+<meta name="claude:search" content="A Traditional Chinese character game for children in early primary school. Players hatch dragon eggs and evolve ten dragons by finding matching characters, finding characters that share a component, and spotting the odd one out. Animated 3D dragons on a realistic mountaintop at sunrise, with hatching effects, beside a board of cream character tiles in 標楷 style lettering. Finishing a page earns a fruit to toss to the dragon, and players tap or type their name to continue where they left off. Also called: hatching dragons, 找字遊戲, creature collecting literacy game.">
 <style>
 /* 全字庫正楷體 (TW-Kai), cut down to the characters this page uses. After changing any text, run tools/make_font.py */
-@font-face{font-family:"ZiLong Kai";src:url(fonts/zilong-kai.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"ZiLong Kai";src:url(fonts/zilong-kai.woff2?v=27d57b80) format("woff2"),url(fonts/zilong-kai.woff2) format("woff2");font-weight:100 900;font-display:swap}
 :root{color-scheme:light;--night:#4a1f33;--deep:#35142a;--cream:#fff6e2;--ink:#2b1220;--jade:#0c8f78;--gold:#ffc93c;
   --kai:"ZiLong Kai","BiauKai","DFKai-SB","標楷體","Kaiti TC",serif}
 *{box-sizing:border-box;min-width:0}
@@ -61,6 +61,10 @@ main{min-height:100%;display:grid;grid-template-rows:minmax(240px,36vh) auto}
 .chips .ate{background:var(--jade);color:#fff}
 .ask{display:flex;align-items:center;gap:14px;min-height:84px}
 .ask b{flex:none;font:700 58px/84px var(--kai);width:84px;text-align:center;background:var(--gold);color:var(--ink);border-radius:20px;padding:0}
+.ask>div{flex:1}
+#read{flex:none;width:56px;height:56px;border-radius:50%;background:var(--cream);color:var(--ink);padding:0;display:grid;place-items:center}
+#read svg{width:32px;height:32px}
+#read:active{transform:scale(.94)}
 .ask p{font-size:18px;color:#f3d9d6}
 .board{display:grid;gap:10px;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
 .board button{aspect-ratio:1/.86;border-radius:18px;background:var(--cream);color:var(--ink);font:700 clamp(34px,calc(26vw / var(--n) * 1.6),58px)/1 var(--kai);box-shadow:0 5px 0 #d9b98f;padding:0}
@@ -74,7 +78,6 @@ details{border-top:2px solid #6d3a4d;padding-top:10px}
 summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
 details .row{margin-top:8px}
 select{background:var(--deep);border:0;border-radius:14px;min-height:44px;padding:0 14px;font-size:16px}
-.code{font-size:clamp(25px,7.6vw,36px);letter-spacing:.04em;text-align:center;background:var(--cream);color:var(--ink);border-radius:18px;padding:14px 8px;user-select:all;white-space:nowrap;overflow-x:auto}
 .who{gap:8px}
 .who button{background:var(--deep);border-radius:14px;padding:8px 16px;min-height:48px}
 .who{display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr))}
@@ -152,33 +155,6 @@ const hatched=s=>F.filter(f=>s.d[f.c]?.stage>0).length;
 const started=s=>Object.values(s.d||{}).some(d=>d.stage||d.prog);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 
-/* ---------- Progress codes ----------
-   Twelve letters and digits hold all ten dragons, so progress can move to any device without an account.
-   Each dragon is one of 25 states; a 12-bit check catches typing mistakes. I, L, O and U are never used. */
-const ABC='0123456789ABCDEFGHJKMNPQRSTVWXYZ',MASK=0x5A3C96E1D2B7n;
-const check=v=>{let h=2166136261;for(const c of v.toString(36))h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;return BigInt((h^h>>>12)&4095)};
-function toCode(s){
-  let v=s.all?1n:0n;
-  for(const f of F){const d=s.d[f.c]||{stage:0,prog:0};v=v*25n+BigInt((d.shiny?4:d.stage)*5+Math.min(4,d.prog))}
-  v=(v^MASK)<<12n|check(v);
-  let o='';for(let i=0;i<12;i++){o=ABC[Number(v&31n)]+o;v>>=5n}
-  return o.match(/.{4}/g).join('-');
-}
-function fromCode(text){
-  const t=text.toUpperCase().replace(/[^0-9A-Z]/g,'').replace(/O/g,'0').replace(/[IL]/g,'1');
-  if(t.length!==12||[...t].some(c=>!ABC.includes(c)))return null;
-  let v=0n;for(const c of t)v=v<<5n|BigInt(ABC.indexOf(c));
-  const sum=v&4095n;v=(v>>12n)^MASK;
-  if(check(v)!==sum)return null;
-  const d={},ate={};
-  for(const f of[...F].reverse()){
-    const x=Number(v%25n),st=Math.floor(x/5);v/=25n;
-    d[f.c]={stage:Math.min(3,st),prog:x%5,shiny:st===4};
-    [...f.core].slice(0,st?9:x%5).forEach(c=>ate[c]=1);
-  }
-  return v>1n?null:{d,ate,all:v===1n,sel:0};
-}
-
 /* ---------- Sound ---------- */
 function tone(...notes){
   if(S.voice==='off')return;
@@ -200,14 +176,15 @@ function crunch(wait,len,hz,loud){
     n.buffer=b;q.type='bandpass';q.frequency.value=hz;g.gain.value=loud;n.connect(q).connect(g).connect(ac.destination);n.start(t);
   }catch{}
 }
+// Returns false when nothing could be read out.
 function say(text){
-  if(S.voice==='off'||!window.speechSynthesis)return;
+  if(S.voice==='off'||!window.speechSynthesis)return false;
   // Only speak with a voice of the chosen language, so Cantonese learners never hear Mandarin by accident.
   const norm=v=>v.lang.replace('_','-').toLowerCase(),want=S.voice==='zh-HK'?/^(zh-hk|yue)/:/^(zh-cn|cmn)/;
   const v=speechSynthesis.getVoices().find(v=>want.test(norm(v)));
-  if(!v)return;
+  if(!v)return false;
   speechSynthesis.cancel();
-  const u=new SpeechSynthesisUtterance(text);u.voice=v;u.lang=v.lang;u.rate=.8;speechSynthesis.speak(u);
+  const u=new SpeechSynthesisUtterance(text);u.voice=v;u.lang=v.lang;u.rate=.8;speechSynthesis.speak(u);return true;
 }
 const sayChar=ch=>say(ch+'，'+W[ch]);
 
@@ -314,8 +291,8 @@ function names(note=''){
   clearTimeout(timer);R=null;if(solid)Dragon3D.fruit?.(null);
   const all=Object.values(kids);
   $('#panel').innerHTML=`<h2 style="font-size:32px">${all.length?'你是誰？':'你叫甚麼名字？'}</h2>
-  ${all.length?`<p>按你的名字，繼續養龍。</p><div class="who">${all.map(k=>`<button data-kid="${esc(k.id)}">${esc(k.name)}<small>${hatched(k)?`${hatched(k)} 條龍`:'龍蛋'}</small></button>`).join('')}</div><h2>第一次玩？</h2>`:'<p>下次來玩，按你的名字就能找回你的龍。</p>'}
-  <form class="field" id="enter"><input id="hello" aria-label="你的名字" placeholder="輸入你的名字" maxlength="12" autocomplete="off" spellcheck="false"><button class="soft">開始</button></form>
+  ${all.length?`<p>按你的名字，繼續養龍。</p><div class="who">${all.map(k=>`<button data-kid="${esc(k.id)}">${esc(k.name)}<small>${hatched(k)?`${hatched(k)} 條龍`:'龍蛋'}</small></button>`).join('')}</div><h2>輸入你的名字</h2>`:'<p>下次來玩，按你的名字就能找回你的龍。</p>'}
+  <form class="field" id="enter"><input id="hello" aria-label="你的名字" placeholder="名字" maxlength="12" autocomplete="off" spellcheck="false"><button class="soft">開始</button></form>
   <p id="note" role="status" style="min-height:1.45em">${note}</p>`;
   pet();
 }
@@ -323,37 +300,15 @@ function names(note=''){
 /* ---------- Saving progress ---------- */
 function mine(note=''){
   R=null;save();
-  const link=window===window.top&&location.protocol.startsWith('http');
   $('#panel').innerHTML=`<div class="row"><h2>${esc(S.name)}的進度</h2><button class="soft" id="back">回龍巢</button></div>
   <p>已經儲存好了！下次在這部裝置按「${esc(S.name)}」就能繼續。</p>
   <button class="big" id="swap">下課了，換玩家</button>
-  <p>想在另一部裝置繼續玩，請抄下這個進度碼：</p>
-  <div class="code" id="code">${toCode(S)}</div>
-  <div class="row"><button class="soft" id="copy">複製進度碼</button>${link?'<button class="soft" id="link">複製進度連結</button>':''}</div>
   <p id="note" role="status" style="min-height:1.45em">${note}</p>
-  <h2>用進度碼繼續</h2>
-  <form class="field" id="load"><input id="typed" aria-label="輸入進度碼" placeholder="輸入進度碼" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20"><button class="soft">載入</button></form>
   <h2>改名</h2>
   <form class="field" id="rename"><input id="name" aria-label="玩家名字" value="${esc(S.name)}" maxlength="12" autocomplete="off"><button class="soft">改名</button></form>`;
 }
 function become(s){S={...S,...s};if(!(S.sel<open()))S.sel=0;save();pet()}
 function newKid(from){become({id:newId(),name:newName(),sel:0,all:false,d:{},ate:{},...from})}
-async function copy(text,done){
-  try{await navigator.clipboard.writeText(text);$('#note').textContent=done}
-  catch{getSelection().selectAllChildren($('#code'));$('#note').textContent='請長按進度碼來複製'}
-}
-// A progress link ends in #code. Ask first, and add a player instead of replacing anyone.
-function fromLink(){
-  const s=fromCode(location.hash.slice(1));if(!s)return false;
-  try{history.replaceState(null,'',location.pathname+location.search)}catch{}
-  const same=Object.values(kids).find(k=>toCode(k)===toCode(s));
-  if(same){become(same);nest();return true}
-  R=null;clearTimeout(timer);const n=F.filter(f=>s.d[f.c].stage>0).length;
-  $('#panel').innerHTML=`<h2 style="font-size:32px">歡迎回來！</h2><p>找到一個進度：已孵出 ${n} 條龍。</p><button class="big" id="yes">繼續這個進度</button><button class="soft" id="back">不用了</button>`;
-  $('#yes').onclick=()=>{newKid(s);mine('進度已載入！請在下面改成你的名字。')};
-  return true;
-}
-
 /* ---------- Feeding ---------- */
 function feed(next){
   R=null;const f=cur(),[kind,word,pic,unit='個']=pick(FRUITS),eggy=$('#who span').textContent===STAGE[0],who=eggy?'龍蛋':f.n;
@@ -394,9 +349,9 @@ function makeRound(){
 function play(){
   makeRound();
   const d=D(cur()),shown=R.m===2?'？':R.ask;
-  const text=[`找出 ${R.need} 個「${R.ask}」`,`找出 ${R.need} 個有「${R.ask}」的字`,'哪一個字不同？'][R.m];
+  const text=[`找出 ${R.need} 個「${R.ask}」`,`找出 ${R.need} 個「${R.ask}」字部件的字`,'哪一個字不同？'][R.m];
   $('#panel').innerHTML=`<div class="row" style="flex-wrap:nowrap"><button class="soft" id="back">回龍巢</button><div class="bar" role="img" aria-label="完成 ${d.prog} / ${ROUNDS} 題">${Array.from({length:ROUNDS},(_,i)=>`<i class="${i<d.prog?'on':''}"></i>`).join('')}</div></div>
-  <div class="ask"><b>${shown}</b><div aria-live="polite"><h2 id="q">${text}</h2><p id="tip">${MODE[R.m]}</p></div></div>
+  <div class="ask"><b>${shown}</b><div aria-live="polite"><h2 id="q">${text}</h2><p id="tip">${MODE[R.m]}</p></div><button id="read" aria-label="讀題目" title="讀題目"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l5 4.5v-15L7 9z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 5.5a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
   <div class="board" style="--n:${R.n}">${R.tiles.map((t,i)=>`<button data-t="${i}">${t.ch}</button>`).join('')}</div>`;
   if(R.m===0)sayChar(R.ask);else if(R.m===1)say(R.ask);
 }
@@ -406,7 +361,7 @@ function tap(b){
   if(!t.ok){
     R.miss++;tone(196);react('no');
     b.classList.remove('bad');void b.offsetWidth;b.classList.add('bad');setTimeout(()=>b.classList.remove('bad'),450);
-    $('#tip').textContent=[`這是「${t.ch}」，再看看「${R.ask}」`,`「${t.ch}」沒有「${R.ask}」`,'這個字和其他一樣，看看偏旁'][R.m];
+    $('#tip').textContent=[`這是「${t.ch}」，再看看「${R.ask}」`,`「${t.ch}」沒有「${R.ask}」字部件`,'這個字和其他一樣，看看偏旁'][R.m];
     if(R.miss>=3)$(`[data-t="${R.tiles.findIndex(x=>x.ok&&!x.hit)}"]`).classList.add('hint');
     return;
   }
@@ -448,11 +403,13 @@ $('#panel').addEventListener('click',e=>{
   if(b.dataset.t!==undefined)return tap(b);
   if(b.dataset.i!==undefined){S.sel=+b.dataset.i;save();tone(440);nest();$(`[data-i="${S.sel}"]`).focus({preventScroll:true});react('yes');return}
   if(b.dataset.c){sayChar(b.dataset.c);$('#word').textContent=`${b.dataset.c}：${W[b.dataset.c]}`;return}
+  if(b.id==='read'){
+    if(!say($('#q').textContent.replace(/[「」]/g,'')))$('#tip').textContent=S.voice==='off'?'現在是靜音，請在「家長和老師設定」選讀音。':`這部裝置沒有${S.voice==='zh-HK'?'廣東話':'普通話'}讀音。`;
+    return;
+  }
   if(b.id==='go')play();
   if(b.id==='back')nest();
   if(b.id==='mine')mine();
-  if(b.id==='copy')copy(toCode(S),'已複製進度碼！');
-  if(b.id==='link')copy(location.origin+location.pathname+'#'+toCode(S),'已複製連結！下次打開就能繼續。');
   if(b.id==='swap'){save();names()}
   if(b.dataset.kid){become(kids[b.dataset.kid]);tone(523,659,784);nest();react('yes')}
   if(b.id==='all'){S.all=!S.all;if(S.sel>=open())S.sel=0;save();nest();$('details').open=true}
@@ -477,16 +434,7 @@ $('#panel').addEventListener('submit',e=>{
     if(other&&other.id!==S.id)return mine('這個名字已經有人用了，請加上姓氏或班別。');
     S.name=n;mine('已改名！');
   }
-  if(e.target.id==='load'){
-    const s=fromCode($('#typed').value);
-    if(!s){$('#note').textContent='這個進度碼不對，請再看清楚。';tone(196);$('#note').scrollIntoView({block:'nearest'});return}
-    // A child who has just typed their name keeps it; anyone with dragons already is never overwritten.
-    const same=started(S)?Object.values(kids).find(k=>toCode(k)===toCode(s)):null,fresh=!started(S);
-    if(fresh)become(s);else if(same)become(same);else newKid(s);
-    tone(523,659,784);mine(fresh||same?`歡迎回來，${esc(S.name)}！`:'進度已載入！請在下面改成你的名字。');
-  }
 });
-window.addEventListener('hashchange',fromLink);
 
 function start(live){
   let kept=null;try{kept=JSON.parse(localStorage.getItem(KEY))}catch{}
@@ -495,7 +443,7 @@ function start(live){
   if(!S.id&&started(S)){S.id=newId();S.name=newName()} // saves made before there were players
   for(const k of Object.values(kids))if(/^玩家 \d+$/.test(k.name)&&!started(k)){delete kids[k.id];if(S.id===k.id)delete S.id} // never named, never played
   if(!(S.sel<open()))S.sel=0;
-  save();if(live?.S)nest();else names();fromLink();
+  save();if(live?.S)nest();else names();
 }
 window.claude?.hot?.snapshot(()=>({S}));
 async function go3d(){
