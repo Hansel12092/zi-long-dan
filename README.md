@@ -25,6 +25,7 @@ Then go to http://localhost:8765.
 - `dragon3d.js`: the 3D scene. Without WebGL the game uses its built-in drawings instead.
 - `models/`: dragon models
 - `fonts/`: 楷書 lettering
+- `images/`: the background, the icon, and `share.jpg`, the preview shown when the link is shared
 - `vendor/`: three.js r147 and its GLTF loader
 
 After every page the player earns one fruit to toss to the moving dragon. The page only counts once the dragon eats the fruit. A badly aimed throw misses, and the player does another page to earn a new fruit. After each miss in a row the dragon reaches a little further.

@@ -2,7 +2,7 @@
    Dragon3D.show(spec, reaction)  draws the big dragon
    Dragon3D.react('yes'|'no')     plays a reaction
    Dragon3D.transform(from, to, chars, done)  hatches or evolves with effects; done() runs at the burst
-   Dragon3D.fruit(kind, done, help) puts a fruit in the scene to toss; done(true) if the dragon catches it, done(false) if it misses; help = misses so far, each lets it reach further
+   Dragon3D.fruit(kind, done, help, thrown) puts a fruit in the scene to toss; done(true) if the dragon catches it, done(false) if it misses; help = misses so far, each lets it reach further; thrown() runs as it leaves the hand
    Dragon3D.toss()                throws it to the middle, without dragging
    Dragon3D.thumb(spec)           returns a small picture for the nest
    spec = {c: component, k: [main, dark, light], t: topper, stage: 0-3, prog, shiny} */
@@ -142,10 +142,10 @@ function play(t,dt){
   romp.x+=(x-romp.x)*k;romp.y+=(y-romp.y)*k;romp.turn+=(turn-romp.turn)*k;romp.tilt+=(tilt-romp.tilt)*k;
 }
 const settle=()=>{room=0;ateAt=-1e9;romp={x:0,y:0,turn:0,tilt:0,twirl:0}};
-function putFruit(kind,eaten,help=0){
-  clearFruit();if(!kind)return;
+function putFruit(kind,eaten,help=0,thrown){
+  clearFruit();if(!kind)return;fit();
   const o=new T.Group(),a=sprite(upArrow(),'#fff',false);o.add(...FRUIT[kind]());o.scale.setScalar(1.35);fxg.add(o,a);
-  fruit={o,a,eaten,kind,help,home:fruitHome(),state:'wait',t0:performance.now()};o.position.copy(fruit.home);
+  fruit={o,a,eaten,thrown,kind,help,home:fruitHome(),state:'wait',t0:performance.now()};o.position.copy(fruit.home);
   R.domElement.style.touchAction='none'; // so an upward flick throws instead of scrolling the page
 }
 function clearFruit(){if(!fruit)return;fxg.remove(fruit.o,fruit.a);fruit.o.traverse(m=>{if(m.isMesh){m.material.dispose();if(m.geometry!==SPHERE)m.geometry.dispose()}});fruit.a.material.dispose();fruit=null;R.domElement.style.touchAction=''}
@@ -154,7 +154,7 @@ function toss(aim=0){
   const gap=aim-romp.x,far=REACH[now.stage]*(1+.3*fruit.help),edge=halfWidth(0)-.3,A=span();
   fruit.hit=Math.abs(gap)<=far;fruit.aim=Math.max(-edge,Math.min(edge,aim));
   fruit.dash=Math.max(-A,Math.min(A,fruit.hit?aim:romp.x+Math.sign(gap)*far*.5));
-  fruit.state='fly';fruit.from=fruit.o.position.clone();fruit.t0=performance.now();fruit.a.visible=false;setTimeout(fruit.hit?eat:splat,still?150:fruit.hit?770:920);
+  fruit.state='fly';fruit.thrown?.();fruit.from=fruit.o.position.clone();fruit.t0=performance.now();fruit.a.visible=false;setTimeout(fruit.hit?eat:splat,still?150:fruit.hit?770:920);
 }
 // Missed: the fruit hits the ground and bursts, and the dragon shakes its head.
 function splat(){
