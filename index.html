@@ -7,7 +7,7 @@
 <meta name="claude:search" content="A Traditional Chinese character game for children in early primary school. Players hatch dragon eggs and evolve ten dragons by finding matching characters, finding characters that share a component, and spotting the odd one out. Animated 3D dragons on a realistic mountaintop at sunrise, with hatching effects, beside a board of cream character tiles in 標楷 style lettering. Finishing a page earns a fruit to toss to the dragon, and players tap or type their name to continue where they left off. Also called: hatching dragons, 找字遊戲, creature collecting literacy game.">
 <style>
 /* 全字庫正楷體 (TW-Kai), cut down to the characters this page uses. After changing any text, run tools/make_font.py */
-@font-face{font-family:"ZiLong Kai";src:url(fonts/zilong-kai.woff2?v=6f396f46) format("woff2"),url(fonts/zilong-kai.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"ZiLong Kai";src:url(fonts/zilong-kai.woff2?v=2f38729c) format("woff2"),url(fonts/zilong-kai.woff2) format("woff2");font-weight:100 900;font-display:swap}
 :root{color-scheme:light;--night:#4a1f33;--deep:#35142a;--cream:#fff6e2;--ink:#2b1220;--jade:#0c8f78;--gold:#ffc93c;
   --kai:"ZiLong Kai","BiauKai","DFKai-SB","標楷體","Kaiti TC",serif}
 *{box-sizing:border-box;min-width:0}
@@ -307,10 +307,19 @@ function mine(note=''){
   <h2>改名</h2>
   <form class="field" id="rename"><input id="name" aria-label="玩家名字" value="${esc(S.name)}" maxlength="12" autocomplete="off"><button class="soft">改名</button></form>`;
 }
-function become(s){S={...S,...s};if(!(S.sel<open()))S.sel=0;save();pet()}
+function become(s){misses=0;S={...S,...s};if(!(S.sel<open()))S.sel=0;save();pet()}
 function newKid(from){become({id:newId(),name:newName(),sel:0,all:false,d:{},ate:{},...from})}
 /* ---------- Feeding ---------- */
-function feed(next,up){
+let misses=0; // in a row; each one lets the dragon reach further, so nobody stays stuck
+// A page only counts once the dragon has eaten its fruit. Returns what should happen next.
+function grow(clean){
+  const d=D(cur()),old=d.stage,before=open();
+  if(clean)d.prog++;
+  if(d.prog<ROUNDS){save();if(!d.stage)pet();return play}
+  d.prog=0;if(d.stage<3)d.stage++;else d.shiny=true;
+  save();const found=open()>before;return()=>evolve(old,found);
+}
+function feed(clean){
   const real=solid&&Dragon3D.fruit; // false with the drawings, or with an older cached dragon3d.js
   R=null;const f=cur(),[kind,word,pic,unit='個']=pick(FRUITS),eggy=$('#who span').textContent===STAGE[0],who=eggy?'龍蛋':f.n,
     lively=real&&!matchMedia('(prefers-reduced-motion:reduce)').matches,fly=/[小大]龍$/.test($('#who span').textContent);
@@ -319,16 +328,18 @@ function feed(next,up){
   say(word);tone(659,880);
   const eaten=hit=>{
     if(hit===false){
+      misses++;
       crunch(0,.18,600,.7);tone(330,262,196);
-      $('#panel').innerHTML=`<div class="fruit" aria-hidden="true">😢</div><h2 style="font-size:32px;text-align:center" role="status">哎呀，拋歪了！</h2><p style="text-align:center">${who}接不到${word}。${up?'下次再餵牠吧！':'完成下一題，就有新的水果。'}</p>`;
-      timer=setTimeout(next,2900);return;
+      $('#panel').innerHTML=`<div class="fruit" aria-hidden="true">😢</div><h2 style="font-size:32px;text-align:center" role="status">哎呀，拋歪了！</h2><p style="text-align:center">${who}接不到${word}。再做一題，就有新的水果。</p>`;
+      timer=setTimeout(play,2900);return;
     }
+    misses=0;const next=grow(clean);
     crunch(0,.09,1500,.6);crunch(.16,.09,1300,.5);crunch(.32,.1,1100,.4);setTimeout(()=>tone(784,988,1175),350);
     $('#panel').innerHTML=`<div class="fruit" aria-hidden="true">😊</div><h2 style="font-size:32px;text-align:center" role="status">${who}吃得很開心！</h2><p style="text-align:center">謝謝你的${word}！</p>`;
     timer=setTimeout(next,2100);
   };
-  if(real)Dragon3D.fruit(kind,eaten);
-  $('#toss').onclick=()=>{if($('#toss').disabled)return;$('#toss').disabled=true;if(real)Dragon3D.toss();else{react('yes');eaten()}};
+  if(real)Dragon3D.fruit(kind,eaten,misses);
+  $('#toss').onclick=()=>{if($('#toss').disabled)return;$('#toss').disabled=true;if(real)Dragon3D.toss();else{eaten();react('yes')}};
 }
 
 /* ---------- Rounds ---------- */
@@ -378,15 +389,10 @@ function tap(b){
   if(R.found<R.need){tone(523,659);save();return}
   R.done=true;tone(523,659,784);
   $('#q').textContent=R.miss?'找到了！':'一次就找對！';
-  const d=D(cur());
-  d.prog=d.stage===3&&!d.shiny&&R.miss?0:d.prog+1;
-  const up=d.prog>=ROUNDS,before=open(),old=d.stage;
-  if(up){d.prog=0;if(d.stage<3)d.stage++;else d.shiny=true}
+  const d=D(cur()),clean=!(d.stage===3&&!d.shiny&&R.miss);
+  if(!clean)d.prog=0; // the shiny challenge needs five clean pages in a row
   save();
-  document.querySelectorAll('.bar i').forEach((el,i)=>el.classList.toggle('on',up||i<d.prog));
-  if(!up&&!d.stage)setTimeout(()=>R&&pet(),600);
-  const found=open()>before;
-  timer=setTimeout(()=>feed(()=>up?evolve(old,found):play(),up),R.m===2?2200:1300);
+  timer=setTimeout(()=>feed(clean),R.m===2?2200:1300);
 }
 function evolve(old,found){
   const f=cur(),d=D(f),to=spec(f);R=null;
